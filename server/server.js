@@ -24,7 +24,7 @@ const PORT = process.env.PORT || 5000;
 async function startServer() {
   try {
     await connectDB();
-    httpServer.listen(PORT, () => console.log('Wazzupp API listening on port', PORT));
+    httpServer.listen(PORT, '0.0.0.0', () => console.log('Wazzupp API listening on', '0.0.0.0:', PORT));
   } catch (error) {
     console.error('Server startup failed:', error.message);
     process.exit(1);
