@@ -12,6 +12,7 @@ function publicUser(user) {
   return {
     _id: user._id,
     username: user.username,
+    displayName: user.displayName || user.username,
     email: user.email,
     avatar: user.avatar,
     status: user.status,
@@ -24,6 +25,7 @@ function publicUser(user) {
 exports.register = async (req, res) => {
   try {
     const username = String(req.body.username || '').trim();
+    const displayName = String(req.body.displayName || '').trim();
     const email = String(req.body.email || '').trim().toLowerCase();
     const password = String(req.body.password || '');
 
@@ -45,7 +47,7 @@ exports.register = async (req, res) => {
       });
     }
 
-    const user = await User.create({ username, email, password });
+    const user = await User.create({ username, displayName: displayName || username, email, password });
     return res.status(201).json({
       success: true,
       message: 'Account created successfully.',
