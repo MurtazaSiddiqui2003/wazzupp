@@ -2,8 +2,10 @@ require('dotenv').config();
 const http = require('http');
 const express = require('express');
 const cors = require('cors');
+const jwt = require('jsonwebtoken');
 const { Server } = require('socket.io');
 const connectDB = require('./config/db');
+const User = require('./models/User');
 const authRoutes = require('./routes/authRoutes');
 const userRoutes = require('./routes/userRoutes');
 
@@ -22,7 +24,6 @@ const allowedOrigins = new Set([
 
 const corsOptions = {
   origin(origin, callback) {
-    // Allow server-to-server requests and configured browser origins only.
     if (!origin || allowedOrigins.has(normalizeOrigin(origin))) {
       return callback(null, true);
     }
@@ -48,9 +49,58 @@ app.get('/api/health', (req, res) => res.json({
 }));
 
 const io = new Server(httpServer, { cors: corsOptions });
-io.on('connection', (socket) => {
-  console.log('Socket connected:', socket.id);
-  socket.on('disconnect', (reason) => console.log('Socket disconnected:', socket.id, reason));
+
+// Track every active socket per user so one tab closing does not mark
+// the account offline while another tab/device is still connected.
+const activeSockets = new Map();
+
+io.use(async (socket, next) => {
+  try {
+    const token = socket.handshake.auth?.token;
+    if (!token) return next(new Error('Authentication required.'));
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const user = await User.findById(decoded.id).select('_id');
+    if (!user) return next(new Error('Account no longer exists.'));
+    socket.userId = user._id.toString();
+    next();
+  } catch (_error) {
+    next(new Error('Invalid or expired token.'));
+  }
+});
+
+io.on('connection', async (socket) => {
+  const userId = socket.userId;
+  const sockets = activeSockets.get(userId) || new Set();
+  sockets.add(socket.id);
+  activeSockets.set(userId, sockets);
+
+  try {
+    await User.findByIdAndUpdate(userId, { isOnline: true });
+    io.emit('presence:update', { userId, isOnline: true });
+    console.log('User online:', userId, 'Socket:', socket.id);
+  } catch (error) {
+    console.error('Unable to update online presence:', error.message);
+  }
+
+  socket.on('disconnect', async (reason) => {
+    const currentSockets = activeSockets.get(userId);
+    if (currentSockets) {
+      currentSockets.delete(socket.id);
+      if (currentSockets.size > 0) return;
+      activeSockets.delete(userId);
+    }
+
+    try {
+      await User.findByIdAndUpdate(userId, {
+        isOnline: false,
+        lastSeen: new Date(),
+      });
+      io.emit('presence:update', { userId, isOnline: false });
+      console.log('User offline:', userId, 'Reason:', reason);
+    } catch (error) {
+      console.error('Unable to update offline presence:', error.message);
+    }
+  });
 });
 
 const PORT = process.env.PORT || 5000;
