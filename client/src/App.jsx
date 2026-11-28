@@ -15,6 +15,9 @@ export default function App() {
   const [searchResults, setSearchResults] = useState([]);
   const [searchLoading, setSearchLoading] = useState(false);
   const [searchMessage, setSearchMessage] = useState('');
+  const [activeChat, setActiveChat] = useState(null);
+  const [profilePerson, setProfilePerson] = useState(null);
+  const [openingChat, setOpeningChat] = useState(false);
 
   useEffect(() => {
     if (!token || !user) return undefined;
@@ -107,16 +110,78 @@ export default function App() {
     }
   }
 
+  async function openChat(person) {
+    setOpeningChat(true);
+    setSearchMessage('');
+    try {
+      const response = await fetch(`${API_URL}/api/conversations/private/${person._id}`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || 'Unable to open this chat.');
+      setActiveChat({ conversation: data.conversation, person });
+      setProfilePerson(null);
+    } catch (error) {
+      setSearchMessage(error.message || 'Unable to open this chat right now.');
+    } finally {
+      setOpeningChat(false);
+    }
+  }
+
   function logout() {
     localStorage.removeItem('wazzupp_token');
     setToken('');
     setUser(null);
+    setActiveChat(null);
+    setProfilePerson(null);
     setMessage('');
     setMode('login');
   }
 
   if (checkingSession) {
     return <main className="app-shell"><section className="welcome-card"><div className="brand-mark">W</div><p className="subtitle">Restoring your session…</p></section></main>;
+  }
+
+  if (user && activeChat) {
+    const chatPerson = activeChat.person;
+    return (
+      <main className="app-shell">
+        <section className="welcome-card conversation-card">
+          <button className="back-button" onClick={() => setActiveChat(null)}>← Back to people</button>
+          <div className="chat-heading">
+            <button className="avatar-placeholder profile-avatar" onClick={() => { setProfilePerson(chatPerson); setActiveChat(null); }} aria-label={`View ${chatPerson.displayName || chatPerson.username}'s profile`}>
+              {(chatPerson.displayName || chatPerson.username).slice(0, 1).toUpperCase()}
+            </button>
+            <div className="user-result-copy">
+              <strong>{chatPerson.displayName || chatPerson.username}</strong>
+              <span>@{chatPerson.username} · {chatPerson.isOnline ? 'Online' : 'Offline'}</span>
+            </div>
+          </div>
+          <div className="empty-chat">
+            <div className="empty-chat-icon">✦</div>
+            <h2>Your conversation starts here.</h2>
+            <p>This private chat is ready. We're building message delivery next.</p>
+          </div>
+        </section>
+      </main>
+    );
+  }
+
+  if (user && profilePerson) {
+    return (
+      <main className="app-shell">
+        <section className="welcome-card profile-card">
+          <button className="back-button" onClick={() => setProfilePerson(null)}>← Back to people</button>
+          <div className="avatar-placeholder profile-large-avatar">{(profilePerson.displayName || profilePerson.username).slice(0, 1).toUpperCase()}</div>
+          <h2>{profilePerson.displayName || profilePerson.username}</h2>
+          <p className="profile-username">@{profilePerson.username}</p>
+          <p className={profilePerson.isOnline ? 'profile-presence online' : 'profile-presence'}>{profilePerson.isOnline ? 'Online now' : 'Offline'}</p>
+          <p className="profile-status">{profilePerson.status || 'Hey there! I am using Wazzupp.'}</p>
+          <button className="primary-button" onClick={() => openChat(profilePerson)} disabled={openingChat}>{openingChat ? 'Opening chat…' : 'Message'}</button>
+        </section>
+      </main>
+    );
   }
 
   if (user) {
@@ -136,7 +201,7 @@ export default function App() {
               <button className="primary-button" type="submit" disabled={searchLoading}>{searchLoading ? 'Searching…' : 'Search'}</button>
             </form>
             {searchMessage && <p className="search-message">{searchMessage}</p>}
-            {searchResults.length > 0 && <div className="search-results">{searchResults.map((person) => <article className="user-result" key={person._id}><div className="avatar-placeholder">{(person.displayName || person.username).slice(0, 1).toUpperCase()}</div><div className="user-result-copy"><strong>{person.displayName || person.username}</strong><span>@{person.username}</span></div><span className={person.isOnline ? 'presence online' : 'presence'}>{person.isOnline ? 'Online' : 'Offline'}</span></article>)}</div>}
+            {searchResults.length > 0 && <div className="search-results">{searchResults.map((person) => <article className="user-result user-result-clickable" key={person._id} onClick={() => openChat(person)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') openChat(person); }} role="button" tabIndex={0} aria-label={`Open chat with ${person.displayName || person.username}`}><button className="avatar-placeholder avatar-button" onClick={(event) => { event.stopPropagation(); setProfilePerson(person); }} aria-label={`View ${person.displayName || person.username}'s profile`}>{(person.displayName || person.username).slice(0, 1).toUpperCase()}</button><div className="user-result-copy"><strong>{person.displayName || person.username}</strong><span>@{person.username}</span></div><span className={person.isOnline ? 'presence online' : 'presence'}>{person.isOnline ? 'Online' : 'Offline'}</span><span className="result-arrow">›</span></article>)}</div>}
           </section>
           <button className="secondary-button" onClick={logout}>Log out</button>
         </section>
