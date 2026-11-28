@@ -44,3 +44,25 @@ input::placeholder { color: #737d98; }
 .presence.online { color: #72d6a0; }
 .secondary-button { width: 100%; border: 1px solid rgba(255,255,255,.14); border-radius: 11px; padding: 13px 16px; color: #dce0ed; background: transparent; cursor: pointer; font-size: 13px; font-weight: 700; }
 @media (max-width: 480px) { .user-search { padding: 15px; } .user-search form { grid-template-columns: 1fr; } .user-search .primary-button { width: 100%; } }
+
+.user-result-clickable { cursor: pointer; transition: border-color .18s, background .18s, transform .18s; }
+.user-result-clickable:hover, .user-result-clickable:focus-visible { border-color: rgba(170,182,255,.5); background: rgba(170,182,255,.07); outline: none; transform: translateY(-1px); }
+.avatar-button { border: 0; padding: 0; cursor: pointer; }
+.result-arrow { color: #7e89a8; font-size: 22px; line-height: 1; }
+.conversation-card, .profile-card { text-align: left; }
+.back-button { border: 0; padding: 0; margin: 0 0 24px; color: #aab6ff; background: transparent; cursor: pointer; font-size: 13px; font-weight: 700; }
+.chat-heading { display: flex; align-items: center; gap: 13px; padding: 0 0 20px; border-bottom: 1px solid rgba(255,255,255,.1); }
+.chat-heading .user-result-copy strong { font-size: 16px; }
+.chat-heading .user-result-copy span { font-size: 12px; }
+.profile-avatar { border: 0; padding: 0; cursor: pointer; }
+.empty-chat { min-height: 300px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.empty-chat-icon { width: 54px; height: 54px; display: grid; place-items: center; margin-bottom: 16px; border-radius: 18px; color: #aab6ff; background: rgba(170,182,255,.12); font-size: 25px; }
+.empty-chat h2, .profile-card h2 { margin: 0; font: 700 21px Manrope, sans-serif; }
+.empty-chat p { max-width: 280px; margin: 9px 0 0; color: #8f99b2; font-size: 13px; line-height: 1.6; }
+.profile-card { text-align: center; }
+.profile-card .back-button { display: block; text-align: left; }
+.profile-large-avatar { width: 82px; height: 82px; margin: 8px auto 18px; border-radius: 50%; font-size: 28px; }
+.profile-username { margin: 7px 0 0; color: #8f99b2; font-size: 13px; }
+.profile-presence { margin: 14px 0; color: #8f99b2; font-size: 12px; }
+.profile-presence.online { color: #72d6a0; }
+.profile-status { margin: 0 0 22px; padding: 14px; border: 1px solid rgba(255,255,255,.1); border-radius: 12px; color: #c8cee0; background: #151a29; font-size: 13px; }
