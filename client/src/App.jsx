@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { io } from 'socket.io-client';
 
 const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:5000').replace(/\/$/, '');
 
@@ -14,6 +15,23 @@ export default function App() {
   const [searchResults, setSearchResults] = useState([]);
   const [searchLoading, setSearchLoading] = useState(false);
   const [searchMessage, setSearchMessage] = useState('');
+
+  useEffect(() => {
+    if (!token || !user) return undefined;
+
+    const socket = io(API_URL, { auth: { token } });
+    socket.on('presence:update', ({ userId, isOnline }) => {
+      setSearchResults((current) => current.map((person) =>
+        person._id === userId ? { ...person, isOnline } : person
+      ));
+    });
+
+    socket.on('connect_error', (error) => {
+      console.error('Wazzupp live presence connection failed:', error.message);
+    });
+
+    return () => socket.disconnect();
+  }, [token, user]);
 
   useEffect(() => {
     if (!token) {
