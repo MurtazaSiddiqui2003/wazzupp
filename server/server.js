@@ -10,7 +10,7 @@ const app = express();
 const httpServer = http.createServer(app);
 
 function normalizeOrigin(value) {
-  return String(value || '').trim().replace(/\\/$/, '');
+  return String(value || '').trim().replace(/\/$/, '');
 }
 
 const allowedOrigins = new Set([
