@@ -1,5 +1,4 @@
 const express = require('express');
-const mongoose = require('mongoose');
 const User = require('../models/User');
 const protect = require('../middleware/auth');
 
@@ -13,7 +12,7 @@ router.get('/search', protect, async (req, res) => {
       return res.json({ success: true, users: [] });
     }
 
-    const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const escaped = query.replace(/[.*+?^$(){}|[\]\\]/g, '\\$&');
     const pattern = new RegExp(escaped, 'i');
     const users = await User.find({
       _id: { $ne: req.user._id },
