@@ -8,6 +8,7 @@ const connectDB = require('./config/db');
 const User = require('./models/User');
 const authRoutes = require('./routes/authRoutes');
 const userRoutes = require('./routes/userRoutes');
+const conversationRoutes = require('./routes/conversationRoutes');
 
 const app = express();
 const httpServer = http.createServer(app);
@@ -41,6 +42,7 @@ app.use(express.json());
 
 app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);
+app.use('/api/conversations', conversationRoutes);
 app.get('/api/health', (req, res) => res.json({
   success: true,
   app: 'Wazzupp API',
