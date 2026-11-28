@@ -4,12 +4,16 @@ const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:5000').replac
 
 export default function App() {
   const [mode, setMode] = useState('login');
-  const [form, setForm] = useState({ username: '', email: '', password: '' });
+  const [form, setForm] = useState({ username: '', displayName: '', email: '', password: '' });
   const [token, setToken] = useState(() => localStorage.getItem('wazzupp_token') || '');
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(false);
   const [checkingSession, setCheckingSession] = useState(Boolean(localStorage.getItem('wazzupp_token')));
   const [message, setMessage] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchResults, setSearchResults] = useState([]);
+  const [searchLoading, setSearchLoading] = useState(false);
+  const [searchMessage, setSearchMessage] = useState('');
 
   useEffect(() => {
     if (!token) {
@@ -51,11 +55,37 @@ export default function App() {
       localStorage.setItem('wazzupp_token', data.token);
       setUser(data.user);
       setToken(data.token);
-      setForm({ username: '', email: '', password: '' });
+      setForm({ username: '', displayName: '', email: '', password: '' });
     } catch (error) {
       setMessage(error.message || 'Unable to connect to Wazzupp. Please try again.');
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handleSearch(event) {
+    event.preventDefault();
+    const query = searchQuery.trim();
+    if (query.length < 2) {
+      setSearchMessage('Enter at least 2 characters to search.');
+      setSearchResults([]);
+      return;
+    }
+    setSearchLoading(true);
+    setSearchMessage('');
+    try {
+      const response = await fetch(`${API_URL}/api/users/search?q=${encodeURIComponent(query)}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || 'Search failed.');
+      setSearchResults(data.users || []);
+      if (!data.users?.length) setSearchMessage('No users found. Try another name or username.');
+    } catch (error) {
+      setSearchMessage(error.message || 'Unable to search right now.');
+      setSearchResults([]);
+    } finally {
+      setSearchLoading(false);
     }
   }
 
@@ -77,10 +107,20 @@ export default function App() {
         <section className="welcome-card account-card">
           <div className="brand-mark">W</div>
           <p className="eyebrow">WELCOME TO WAZZUPP</p>
-          <h1>Hey, {user.username}<span>.</span></h1>
+          <h1>Hey, {user.displayName || user.username}<span>.</span></h1>
           <p className="subtitle">Your account is ready. Real-time conversations are coming next.</p>
-          <div className="account-details"><span>Signed in as</span><strong>{user.email}</strong></div>
-          <button className="primary-button" onClick={logout}>Log out</button>
+          <div className="account-details"><span>Your username · @{user.username}</span><strong>{user.email}</strong></div>
+          <section className="user-search">
+            <h2>Find people</h2>
+            <p>Search by display name or username.</p>
+            <form onSubmit={handleSearch}>
+              <input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Search people…" aria-label="Search by name or username" minLength="2" />
+              <button className="primary-button" type="submit" disabled={searchLoading}>{searchLoading ? 'Searching…' : 'Search'}</button>
+            </form>
+            {searchMessage && <p className="search-message">{searchMessage}</p>}
+            {searchResults.length > 0 && <div className="search-results">{searchResults.map((person) => <article className="user-result" key={person._id}><div className="avatar-placeholder">{(person.displayName || person.username).slice(0, 1).toUpperCase()}</div><div className="user-result-copy"><strong>{person.displayName || person.username}</strong><span>@{person.username}</span></div><span className={person.isOnline ? 'presence online' : 'presence'}>{person.isOnline ? 'Online' : 'Offline'}</span></article>)}</div>}
+          </section>
+          <button className="secondary-button" onClick={logout}>Log out</button>
         </section>
       </main>
     );
@@ -98,6 +138,9 @@ export default function App() {
           <button className={mode === 'register' ? 'mode active' : 'mode'} onClick={() => { setMode('register'); setMessage(''); }}>Create account</button>
         </div>
         <form onSubmit={handleSubmit}>
+          {mode === 'register' && (
+            <label>Display name<input name="displayName" value={form.displayName} onChange={updateField} placeholder="How should people see you?" maxLength="40" autoComplete="name" /></label>
+          )}
           {mode === 'register' && (
             <label>Username<input name="username" value={form.username} onChange={updateField} placeholder="Choose a username" minLength="3" maxLength="24" required autoComplete="username" /></label>
           )}
