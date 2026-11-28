@@ -10,6 +10,12 @@ const userSchema = new mongoose.Schema({
     minlength: 3,
     maxlength: 24,
   },
+  displayName: {
+    type: String,
+    trim: true,
+    maxlength: 40,
+    default: '',
+  },
   email: {
     type: String,
     required: [true, 'Email is required'],
