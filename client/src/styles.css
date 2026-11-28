@@ -27,3 +27,20 @@ input::placeholder { color: #737d98; }
 .account-details span { color: #8f99b2; font-size: 11px; }
 .account-details strong { overflow-wrap: anywhere; font-size: 13px; }
 @media (max-width: 480px) { .welcome-card { padding: 34px 22px; border-radius: 22px; } }
+
+.user-search { margin: 24px 0 18px; padding: 20px; border: 1px solid rgba(255,255,255,.1); border-radius: 16px; background: #141a29; text-align: left; }
+.user-search h2 { margin: 0; font: 700 19px Manrope, sans-serif; }
+.user-search > p { margin: 6px 0 16px; color: #8f99b2; font-size: 12px; }
+.user-search form { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.user-search .primary-button { width: auto; padding: 12px 16px; }
+.search-message { margin: 12px 0 0; color: #aab6ff; font-size: 12px; }
+.search-results { display: grid; gap: 8px; margin-top: 14px; }
+.user-result { display: flex; align-items: center; gap: 10px; padding: 10px; border: 1px solid rgba(255,255,255,.08); border-radius: 12px; background: rgba(255,255,255,.025); }
+.avatar-placeholder { width: 38px; height: 38px; flex: 0 0 38px; display: grid; place-items: center; border-radius: 50%; color: #111522; background: #aab6ff; font-weight: 800; }
+.user-result-copy { display: grid; gap: 3px; min-width: 0; }
+.user-result-copy strong { color: #f4f5fb; font-size: 13px; }
+.user-result-copy span { color: #8f99b2; font-size: 11px; }
+.presence { margin-left: auto; color: #8f99b2; font-size: 10px; }
+.presence.online { color: #72d6a0; }
+.secondary-button { width: 100%; border: 1px solid rgba(255,255,255,.14); border-radius: 11px; padding: 13px 16px; color: #dce0ed; background: transparent; cursor: pointer; font-size: 13px; font-weight: 700; }
+@media (max-width: 480px) { .user-search { padding: 15px; } .user-search form { grid-template-columns: 1fr; } .user-search .primary-button { width: 100%; } }
