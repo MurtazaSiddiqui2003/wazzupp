@@ -169,7 +169,10 @@ router.post('/:conversationId/messages', protect, async (req, res) => {
       .lean();
 
     const io = req.app.get('io');
-    if (io) io.to(`conversation:${conversationId}`).emit('message:new', populatedMessage);
+    if (io) {
+      io.to(`conversation:${conversationId}`).emit('message:new', populatedMessage);
+      for (const memberId of conversation.members) io.to(`user:${memberId.toString()}`).emit('notification:new', { conversationId, message: populatedMessage });
+    }
 
     return res.status(201).json({ success: true, message: populatedMessage });
   } catch (error) {
