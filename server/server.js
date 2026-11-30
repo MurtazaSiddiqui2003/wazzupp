@@ -74,6 +74,7 @@ io.use(async (socket, next) => {
 
 io.on('connection', async (socket) => {
   const userId = socket.userId;
+  socket.join(`user:${userId}`);
   const sockets = activeSockets.get(userId) || new Set();
   sockets.add(socket.id);
   activeSockets.set(userId, sockets);
