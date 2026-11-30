@@ -1,6 +1,7 @@
 const express = require('express');
 const mongoose = require('mongoose');
 const Conversation = require('../models/Conversation');
+require('../models/Message'); // Register Message before populating latestMessage.
 const User = require('../models/User');
 const protect = require('../middleware/auth');
 
