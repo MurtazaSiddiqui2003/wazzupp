@@ -99,7 +99,7 @@ exports.forgotPassword = async (req, res) => {
   const genericMessage = 'If an account exists for that email, password reset instructions will be sent shortly.';
   try {
     const email = String(req.body.email || '').trim().toLowerCase();
-    if (!email || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return res.status(200).json({ success: true, message: genericMessage });
     }
 
@@ -116,7 +116,7 @@ exports.forgotPassword = async (req, res) => {
     user.passwordResetExpires = new Date(Date.now() + 15 * 60 * 1000);
     await user.save();
 
-    const resetUrl = `${process.env.CLIENT_URL.replace(/\\/$/, '')}/reset-password?token=${rawToken}`;
+    const resetUrl = `${process.env.CLIENT_URL.replace(/\/$/, '')}/?token=${rawToken}`;
     const emailResponse = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: {
