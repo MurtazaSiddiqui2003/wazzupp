@@ -270,7 +270,7 @@ export default function App() {
   }
 
   if (checkingSession) {
-    return <main className="app-shell"><section className="welcome-card"><div className="brand-mark">W</div><p className="subtitle">Restoring your session…</p></section></main>;
+    return <main className="app-shell"><section className="welcome-card"><img className="brand-mark brand-logo" src="/images/Wazzupp%20Logo.png" alt="Wazzupp" /><p className="subtitle">Restoring your session…</p></section></main>;
   }
 
   if (user) {
@@ -280,7 +280,7 @@ export default function App() {
       <main className={`messenger-shell${activeChat ? ' chat-selected' : ''}`}>
         <aside className="chat-sidebar">
           <header className="sidebar-topbar">
-            <div className="sidebar-brand"><div className="brand-mark">W</div><div><strong>Wazzupp<span>.</span></strong><small>Stay connected</small></div></div>
+            <div className="sidebar-brand"><img className="brand-mark brand-logo" src="/images/Wazzupp%20Logo.png" alt="Wazzupp" /><div><strong>Wazzupp<span>.</span></strong><small>Stay connected</small></div></div>
             <div className="sidebar-actions"><button className="icon-button" onClick={enableNotifications} aria-label="Enable notifications" title="Enable notifications">♧</button><button className="icon-button" onClick={logout} aria-label="Log out" title="Log out">↗</button></div>
           </header>
 
@@ -406,7 +406,7 @@ export default function App() {
     return (
       <main className="app-shell">
         <section className="welcome-card account-card">
-          <div className="brand-mark">W</div>
+          <img className="brand-mark brand-logo" src="/images/Wazzupp%20Logo.png" alt="Wazzupp" />
           <p className="eyebrow">WELCOME TO WAZZUPP</p>
           <h1>Hey, {user.displayName || user.username}<span>.</span></h1>
           <p className="subtitle">Your account is ready. Real-time conversations are coming next.</p>
@@ -430,7 +430,7 @@ export default function App() {
   return (
     <main className="app-shell">
       <section className="welcome-card auth-card">
-        <div className="brand-mark">W</div>
+        <img className="brand-mark brand-logo" src="/images/Wazzupp%20Logo.png" alt="Wazzupp" />
         <p className="eyebrow">REAL-TIME MESSAGING</p>
         <h1>Wazzupp<span>.</span></h1>
         <p className="subtitle">Your conversations, instantly.</p>
