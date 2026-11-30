@@ -12,7 +12,7 @@ router.get('/search', protect, async (req, res) => {
     const query = String(req.query.q || '').trim();
     if (query.length < 2) return res.json({ success: true, users: [] });
 
-    const escaped = query.replace(/[.*+?^$(){}|[\\]\\\\]/g, '\\$&');
+    const escaped = query.replace(/[|\\{}()[\]^$+*?.-]/g, '\\$&');
     const pattern = new RegExp(escaped, 'i');
     const users = await User.find({
       _id: { $ne: req.user._id },
