@@ -103,13 +103,13 @@ exports.forgotPassword = async (req, res) => {
       return res.status(200).json({ success: true, message: genericMessage });
     }
 
-    const user = await User.findOne({ email });
-    if (!user) return res.status(200).json({ success: true, message: genericMessage });
-
     if (!process.env.RESEND_API_KEY || !process.env.EMAIL_FROM || !process.env.CLIENT_URL) {
       console.error('Password reset email is not configured: check RESEND_API_KEY, EMAIL_FROM and CLIENT_URL.');
-      return res.status(503).json({ success: false, message: 'Password reset email is temporarily unavailable. Please try again later.' });
+      return res.status(200).json({ success: true, message: genericMessage });
     }
+
+    const user = await User.findOne({ email });
+    if (!user) return res.status(200).json({ success: true, message: genericMessage });
 
     const rawToken = crypto.randomBytes(32).toString('hex');
     user.passwordResetToken = crypto.createHash('sha256').update(rawToken).digest('hex');
@@ -135,7 +135,7 @@ exports.forgotPassword = async (req, res) => {
       await User.updateOne({ _id: user._id }, { $unset: { passwordResetToken: 1, passwordResetExpires: 1 } });
       const detail = await emailResponse.text();
       console.error('Resend email request failed:', emailResponse.status, detail.slice(0, 300));
-      return res.status(502).json({ success: false, message: 'Unable to send the reset email right now. Please try again later.' });
+      return res.status(200).json({ success: true, message: genericMessage });
     }
 
     return res.status(200).json({ success: true, message: genericMessage });
