@@ -6,6 +6,7 @@ const jwt = require('jsonwebtoken');
 const { Server } = require('socket.io');
 const connectDB = require('./config/db');
 const User = require('./models/User');
+const Conversation = require('./models/Conversation');
 const authRoutes = require('./routes/authRoutes');
 const userRoutes = require('./routes/userRoutes');
 const conversationRoutes = require('./routes/conversationRoutes');
@@ -51,6 +52,7 @@ app.get('/api/health', (req, res) => res.json({
 }));
 
 const io = new Server(httpServer, { cors: corsOptions });
+app.set('io', io);
 
 // Track every active socket per user so one tab closing does not mark
 // the account offline while another tab/device is still connected.
@@ -83,6 +85,20 @@ io.on('connection', async (socket) => {
   } catch (error) {
     console.error('Unable to update online presence:', error.message);
   }
+
+  socket.on('conversation:join', async (conversationId) => {
+    if (typeof conversationId !== 'string') return;
+    try {
+      const conversation = await Conversation.findOne({ _id: conversationId, members: userId }).select('_id');
+      if (conversation) socket.join(`conversation:${conversationId}`);
+    } catch (error) {
+      console.error('Conversation room join failed:', error.message);
+    }
+  });
+
+  socket.on('conversation:leave', (conversationId) => {
+    if (typeof conversationId === 'string') socket.leave(`conversation:${conversationId}`);
+  });
 
   socket.on('disconnect', async (reason) => {
     const currentSockets = activeSockets.get(userId);
