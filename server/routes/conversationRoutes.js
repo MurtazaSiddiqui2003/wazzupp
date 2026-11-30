@@ -2,6 +2,7 @@ const express = require('express');
 const mongoose = require('mongoose');
 const Conversation = require('../models/Conversation');
 require('../models/Message'); // Register Message before populating latestMessage.
+const Message = require('../models/Message');
 const User = require('../models/User');
 const protect = require('../middleware/auth');
 
@@ -38,6 +39,83 @@ router.post('/private/:userId', protect, async (req, res) => {
   } catch (error) {
     console.error('Open private conversation error:', error);
     return res.status(500).json({ success: false, message: 'Unable to open this conversation right now.' });
+  }
+});
+
+// Load the latest 50 messages. Only conversation members may read them.
+router.get('/:conversationId/messages', protect, async (req, res) => {
+  try {
+    const { conversationId } = req.params;
+    if (!mongoose.isValidObjectId(conversationId)) {
+      return res.status(400).json({ success: false, message: 'Invalid conversation.' });
+    }
+
+    const conversation = await Conversation.findOne({
+      _id: conversationId,
+      members: req.user._id,
+    }).select('_id');
+
+    if (!conversation) {
+      return res.status(404).json({ success: false, message: 'Conversation not found.' });
+    }
+
+    const messages = await Message.find({ conversation: conversationId })
+      .sort({ createdAt: -1 })
+      .limit(50)
+      .populate('sender', 'username displayName avatar')
+      .lean();
+
+    return res.json({ success: true, messages: messages.reverse() });
+  } catch (error) {
+    console.error('Load messages error:', error);
+    return res.status(500).json({ success: false, message: 'Unable to load messages right now.' });
+  }
+});
+
+// Save a message, then deliver it to every connected member in real time.
+router.post('/:conversationId/messages', protect, async (req, res) => {
+  try {
+    const { conversationId } = req.params;
+    const content = String(req.body.content || '').trim();
+
+    if (!mongoose.isValidObjectId(conversationId)) {
+      return res.status(400).json({ success: false, message: 'Invalid conversation.' });
+    }
+    if (!content || content.length > 5000) {
+      return res.status(400).json({ success: false, message: 'Messages must be between 1 and 5000 characters.' });
+    }
+
+    const conversation = await Conversation.findOne({
+      _id: conversationId,
+      members: req.user._id,
+    });
+
+    if (!conversation) {
+      return res.status(404).json({ success: false, message: 'Conversation not found.' });
+    }
+
+    const message = await Message.create({
+      conversation: conversation._id,
+      sender: req.user._id,
+      content,
+      readBy: [{ user: req.user._id }],
+    });
+
+    conversation.latestMessage = message._id;
+    conversation.updatedAt = new Date();
+    await conversation.save();
+
+    const populatedMessage = await Message.findById(message._id)
+      .populate('sender', 'username displayName avatar')
+      .lean();
+
+    const io = req.app.get('io');
+    if (io) io.to(`conversation:${conversationId}`).emit('message:new', populatedMessage);
+
+    return res.status(201).json({ success: true, message: populatedMessage });
+  } catch (error) {
+    console.error('Send message error:', error);
+    return res.status(500).json({ success: false, message: 'Unable to send this message right now.' });
   }
 });
 
