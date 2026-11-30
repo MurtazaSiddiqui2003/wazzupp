@@ -4,16 +4,17 @@ import { io } from 'socket.io-client';
 const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:5000').replace(/\/$/, '');
 
 export default function App() {
+  const hasResetToken = new URLSearchParams(window.location.search).has('token');
   const [mode, setMode] = useState('login');
   const [authView, setAuthView] = useState(() => new URLSearchParams(window.location.search).has('token') ? 'reset' : 'login');
   const [forgotEmail, setForgotEmail] = useState('');
   const [resetPassword, setResetPassword] = useState('');
   const [resetPasswordConfirm, setResetPasswordConfirm] = useState('');
   const [form, setForm] = useState({ username: '', displayName: '', email: '', password: '' });
-  const [token, setToken] = useState(() => localStorage.getItem('wazzupp_token') || '');
+  const [token, setToken] = useState(() => hasResetToken ? '' : (localStorage.getItem('wazzupp_token') || ''));
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [checkingSession, setCheckingSession] = useState(Boolean(localStorage.getItem('wazzupp_token')));
+  const [checkingSession, setCheckingSession] = useState(Boolean(localStorage.getItem('wazzupp_token')) && !hasResetToken);
   const [message, setMessage] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState([]);
@@ -245,6 +246,7 @@ export default function App() {
       setMessage(data.message || 'Password updated. You can now log in.');
       setResetPassword('');
       setResetPasswordConfirm('');
+      localStorage.removeItem('wazzupp_token');
       window.history.replaceState({}, '', window.location.pathname);
       setAuthView('login');
       setMode('login');
