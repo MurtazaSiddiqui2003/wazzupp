@@ -5,6 +5,10 @@ const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:5000').replac
 
 export default function App() {
   const [mode, setMode] = useState('login');
+  const [authView, setAuthView] = useState(() => new URLSearchParams(window.location.search).has('token') ? 'reset' : 'login');
+  const [forgotEmail, setForgotEmail] = useState('');
+  const [resetPassword, setResetPassword] = useState('');
+  const [resetPasswordConfirm, setResetPasswordConfirm] = useState('');
   const [form, setForm] = useState({ username: '', displayName: '', email: '', password: '' });
   const [token, setToken] = useState(() => localStorage.getItem('wazzupp_token') || '');
   const [user, setUser] = useState(null);
@@ -196,6 +200,56 @@ export default function App() {
       setForm({ username: '', displayName: '', email: '', password: '' });
     } catch (error) {
       setMessage(error.message || 'Unable to connect to Wazzupp. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleForgotPassword(event) {
+    event.preventDefault();
+    setLoading(true);
+    setMessage('');
+    try {
+      const response = await fetch(API_URL + '/api/auth/forgot-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: forgotEmail || form.email }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || 'Unable to send reset instructions.');
+      setMessage(data.message || 'If an account exists for that email, reset instructions will be sent shortly.');
+    } catch (error) {
+      setMessage(error.message || 'Unable to request a password reset.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleResetPassword(event) {
+    event.preventDefault();
+    if (resetPassword !== resetPasswordConfirm) {
+      setMessage('The passwords do not match.');
+      return;
+    }
+    setLoading(true);
+    setMessage('');
+    try {
+      const resetToken = new URLSearchParams(window.location.search).get('token');
+      const response = await fetch(API_URL + '/api/auth/reset-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: resetToken, password: resetPassword }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || 'Unable to reset your password.');
+      setMessage(data.message || 'Password updated. You can now log in.');
+      setResetPassword('');
+      setResetPasswordConfirm('');
+      window.history.replaceState({}, '', window.location.pathname);
+      setAuthView('login');
+      setMode('login');
+    } catch (error) {
+      setMessage(error.message || 'Unable to reset your password.');
     } finally {
       setLoading(false);
     }
@@ -427,6 +481,8 @@ export default function App() {
     );
   }
 
+  const resetTokenPresent = new URLSearchParams(window.location.search).has("token");
+
   return (
     <main className="app-shell">
       <section className="welcome-card auth-card">
@@ -434,23 +490,47 @@ export default function App() {
         <p className="eyebrow">REAL-TIME MESSAGING</p>
         <h1>Wazzupp<span>.</span></h1>
         <p className="subtitle">Your conversations, instantly.</p>
-        <div className="mode-switch" role="tablist" aria-label="Account access">
-          <button className={mode === 'login' ? 'mode active' : 'mode'} onClick={() => { setMode('login'); setMessage(''); }}>Log in</button>
-          <button className={mode === 'register' ? 'mode active' : 'mode'} onClick={() => { setMode('register'); setMessage(''); }}>Create account</button>
-        </div>
-        <form onSubmit={handleSubmit}>
-          {mode === 'register' && (
-            <label>Display name<input name="displayName" value={form.displayName} onChange={updateField} placeholder="How should people see you?" maxLength="40" autoComplete="name" /></label>
-          )}
-          {mode === 'register' && (
-            <label>Username<input name="username" value={form.username} onChange={updateField} placeholder="Choose a username" minLength="3" maxLength="24" required autoComplete="username" /></label>
-          )}
-          <label>Email address<input name="email" type="email" value={form.email} onChange={updateField} placeholder="you@example.com" required autoComplete="email" /></label>
-          <label>Password<input name="password" type="password" value={form.password} onChange={updateField} placeholder="At least 8 characters" minLength="8" required autoComplete={mode === 'register' ? 'new-password' : 'current-password'} /></label>
-          {message && <p className="form-message" role="alert">{message}</p>}
-          <button className="primary-button" type="submit" disabled={loading}>{loading ? 'Please wait…' : mode === 'register' ? 'Create your account' : 'Log in to Wazzupp'}</button>
-        </form>
-        <p className="secure-note">Protected sign-in · Your password is never displayed</p>
+        {authView === "forgot" ? (
+          <>
+            <h2 className="auth-subheading">Forgot your password?</h2>
+            <p className="auth-description">Enter your account email and we will send a secure reset link if an account exists.</p>
+            <form onSubmit={handleForgotPassword}>
+              <label>Email address<input type="email" value={forgotEmail || form.email} onChange={(event) => setForgotEmail(event.target.value)} placeholder="you@example.com" required autoComplete="email" /></label>
+              {message && <p className="form-message" role="status">{message}</p>}
+              <button className="primary-button" type="submit" disabled={loading}>{loading ? "Sending…" : "Send reset link"}</button>
+              <button className="text-button" type="button" onClick={() => { setAuthView("login"); setMessage(""); }}>Back to log in</button>
+            </form>
+          </>
+        ) : authView === "reset" || resetTokenPresent ? (
+          <>
+            <h2 className="auth-subheading">Create a new password</h2>
+            <p className="auth-description">Choose a new password with at least 8 characters.</p>
+            <form onSubmit={handleResetPassword}>
+              <label>New password<input type="password" value={resetPassword} onChange={(event) => setResetPassword(event.target.value)} minLength="8" required autoComplete="new-password" /></label>
+              <label>Confirm new password<input type="password" value={resetPasswordConfirm} onChange={(event) => setResetPasswordConfirm(event.target.value)} minLength="8" required autoComplete="new-password" /></label>
+              {message && <p className="form-message" role="alert">{message}</p>}
+              <button className="primary-button" type="submit" disabled={loading}>{loading ? "Updating…" : "Update password"}</button>
+              <button className="text-button" type="button" onClick={() => { window.history.replaceState({}, "", window.location.pathname); setAuthView("login"); setMessage(""); }}>Back to log in</button>
+            </form>
+          </>
+        ) : (
+          <>
+            <div className="mode-switch" role="tablist" aria-label="Account access">
+              <button className={mode === "login" ? "mode active" : "mode"} onClick={() => { setMode("login"); setMessage(""); }}>Log in</button>
+              <button className={mode === "register" ? "mode active" : "mode"} onClick={() => { setMode("register"); setMessage(""); }}>Create account</button>
+            </div>
+            <form onSubmit={handleSubmit}>
+              {mode === "register" && <label>Display name<input name="displayName" value={form.displayName} onChange={updateField} placeholder="How should people see you?" maxLength="40" autoComplete="name" /></label>}
+              {mode === "register" && <label>Username<input name="username" value={form.username} onChange={updateField} placeholder="Choose a username" minLength="3" maxLength="24" required autoComplete="username" /></label>}
+              <label>Email address<input name="email" type="email" value={form.email} onChange={updateField} placeholder="you@example.com" required autoComplete="email" /></label>
+              <label>Password<input name="password" type="password" value={form.password} onChange={updateField} placeholder="At least 8 characters" minLength="8" required autoComplete={mode === "register" ? "new-password" : "current-password"} /></label>
+              {message && <p className="form-message" role="alert">{message}</p>}
+              <button className="primary-button" type="submit" disabled={loading}>{loading ? "Please wait…" : mode === "register" ? "Create your account" : "Log in to Wazzupp"}</button>
+            </form>
+            {mode === "login" && <button className="text-button forgot-link" type="button" onClick={() => { setForgotEmail(form.email); setAuthView("forgot"); setMessage(""); }}>Forgot password?</button>}
+            <p className="secure-note">Protected sign-in · Your password is never displayed</p>
+          </>
+        )}
       </section>
     </main>
   );
