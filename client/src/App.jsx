@@ -42,6 +42,26 @@ export default function App() {
       setMessages((current) => current.some((item) => item._id === incoming._id) ? current : [...current, incoming]);
     });
 
+    socket.on('notification:new', ({ conversationId, message: incoming }) => {
+      if (activeChatRef.current?.conversation?._id === conversationId) {
+        setMessages((current) => current.some((item) => item._id === incoming._id) ? current : [...current, incoming]);
+        fetch(`${API_URL}/api/conversations/${conversationId}/read`, {
+          method: 'PATCH',
+          headers: { Authorization: `Bearer ${token}` },
+        }).catch(() => {});
+      }
+      fetch(`${API_URL}/api/conversations`, { headers: { Authorization: `Bearer ${token}` } })
+        .then((response) => response.json())
+        .then((data) => { if (data.success) setConversations(data.conversations || []); })
+        .catch(() => {});
+      if (document.visibilityState !== 'visible' && incoming.sender?._id !== user?._id && 'Notification' in window && Notification.permission === 'granted') {
+        new Notification(incoming.sender?.displayName || incoming.sender?.username || 'New message', {
+          body: incoming.content,
+          tag: conversationId,
+        });
+      }
+    });
+
     socket.on('connect_error', (error) => {
       console.error('Wazzupp live presence connection failed:', error.message);
     });
@@ -110,6 +130,14 @@ export default function App() {
         const data = await response.json();
         if (!response.ok) throw new Error(data.message || 'Unable to load messages.');
         setMessages(data.messages || []);
+        await fetch(`${API_URL}/api/conversations/${conversationId}/read`, {
+          method: 'PATCH',
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        fetch(`${API_URL}/api/conversations`, { headers: { Authorization: `Bearer ${token}` } })
+          .then((response) => response.json())
+          .then((result) => { if (result.success) setConversations(result.conversations || []); })
+          .catch(() => {});
       })
       .catch((error) => setChatError(error.message || 'Unable to load messages.'));
 
@@ -171,6 +199,15 @@ export default function App() {
     } finally {
       setLoading(false);
     }
+  }
+
+  async function enableNotifications() {
+    if (!('Notification' in window)) {
+      setSearchMessage('This browser does not support notifications.');
+      return;
+    }
+    const permission = await Notification.requestPermission();
+    setSearchMessage(permission === 'granted' ? 'Desktop notifications enabled.' : 'Notifications were not enabled. You can change this in browser settings.');
   }
 
   async function handleSearch(event) {
@@ -244,7 +281,7 @@ export default function App() {
         <aside className="chat-sidebar">
           <header className="sidebar-topbar">
             <div className="sidebar-brand"><div className="brand-mark">W</div><div><strong>Wazzupp<span>.</span></strong><small>Stay connected</small></div></div>
-            <button className="icon-button" onClick={logout} aria-label="Log out" title="Log out">↗</button>
+            <div className="sidebar-actions"><button className="icon-button" onClick={enableNotifications} aria-label="Enable notifications" title="Enable notifications">♧</button><button className="icon-button" onClick={logout} aria-label="Log out" title="Log out">↗</button></div>
           </header>
 
           <form className="sidebar-search" onSubmit={handleSearch}>
@@ -276,11 +313,12 @@ export default function App() {
               const person = conversation.otherMember || conversation.members?.find((member) => member._id !== user._id);
               if (!person) return null;
               const preview = conversation.latestMessage?.content || 'Start a conversation';
+              const unreadCount = conversation.unreadCount || 0;
               return (
-                <button className={selectedConversationId === conversation._id ? 'conversation-list-item selected' : 'conversation-list-item'} key={conversation._id} onClick={() => { setProfilePerson(null); setActiveChat({ conversation, person }); }}>
+                <button className={`conversation-list-item${selectedConversationId === conversation._id ? ' selected' : ''}${unreadCount > 0 ? ' has-unread' : ''}`} key={conversation._id} onClick={() => { setProfilePerson(null); setActiveChat({ conversation, person }); }}>
                   <span className="avatar-wrap"><span className="avatar-placeholder">{(person.displayName || person.username).slice(0, 1).toUpperCase()}</span><i className={person.isOnline ? 'online-dot online' : 'online-dot'} /></span>
                   <span className="conversation-list-copy"><strong>{person.displayName || person.username}</strong><small>{preview}</small></span>
-                  <span className="conversation-list-meta">{conversation.latestMessage ? new Date(conversation.latestMessage.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric' }) : ''}</span>
+                  <span className="conversation-list-trailing"><span className="conversation-list-meta">{conversation.latestMessage ? new Date(conversation.latestMessage.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric' }) : ''}</span>{unreadCount > 0 && <span className="unread-badge">{unreadCount > 99 ? '99+' : unreadCount}</span>}</span>
                 </button>
               );
             })}
