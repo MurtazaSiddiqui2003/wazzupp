@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { io } from 'socket.io-client';
 
 const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:5000').replace(/\/$/, '');
@@ -18,22 +18,37 @@ export default function App() {
   const [activeChat, setActiveChat] = useState(null);
   const [profilePerson, setProfilePerson] = useState(null);
   const [openingChat, setOpeningChat] = useState(false);
+  const [messages, setMessages] = useState([]);
+  const [draft, setDraft] = useState('');
+  const [sendingMessage, setSendingMessage] = useState(false);
+  const [chatError, setChatError] = useState('');
+  const socketRef = useRef(null);
+  const activeChatRef = useRef(null);
 
   useEffect(() => {
     if (!token || !user) return undefined;
 
     const socket = io(API_URL, { auth: { token } });
+    socketRef.current = socket;
     socket.on('presence:update', ({ userId, isOnline }) => {
       setSearchResults((current) => current.map((person) =>
         person._id === userId ? { ...person, isOnline } : person
       ));
     });
 
+    socket.on('message:new', (incoming) => {
+      if (activeChatRef.current?.conversation?._id !== incoming.conversation) return;
+      setMessages((current) => current.some((item) => item._id === incoming._id) ? current : [...current, incoming]);
+    });
+
     socket.on('connect_error', (error) => {
       console.error('Wazzupp live presence connection failed:', error.message);
     });
 
-    return () => socket.disconnect();
+    return () => {
+      socket.disconnect();
+      if (socketRef.current === socket) socketRef.current = null;
+    };
   }, [token, user]);
 
   useEffect(() => {
@@ -56,6 +71,63 @@ export default function App() {
       })
       .finally(() => setCheckingSession(false));
   }, [token]);
+
+  useEffect(() => {
+    activeChatRef.current = activeChat;
+    if (!activeChat?.conversation?._id) {
+      setMessages([]);
+      setDraft('');
+      setChatError('');
+      return undefined;
+    }
+
+    const conversationId = activeChat.conversation._id;
+    socketRef.current?.emit('conversation:join', conversationId);
+    setMessages([]);
+    setChatError('');
+
+    fetch(`${API_URL}/api/conversations/${conversationId}/messages`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.message || 'Unable to load messages.');
+        setMessages(data.messages || []);
+      })
+      .catch((error) => setChatError(error.message || 'Unable to load messages.'));
+
+    return () => {
+      socketRef.current?.emit('conversation:leave', conversationId);
+    };
+  }, [activeChat, token]);
+
+  async function sendMessage(event) {
+    event.preventDefault();
+    const content = draft.trim();
+    const conversationId = activeChat?.conversation?._id;
+    if (!content || !conversationId || sendingMessage) return;
+
+    setSendingMessage(true);
+    setChatError('');
+    try {
+      const response = await fetch(`${API_URL}/api/conversations/${conversationId}/messages`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ content }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || 'Unable to send message.');
+      setMessages((current) => current.some((item) => item._id === data.message._id) ? current : [...current, data.message]);
+      setDraft('');
+    } catch (error) {
+      setChatError(error.message || 'Unable to send message.');
+    } finally {
+      setSendingMessage(false);
+    }
+  }
 
   function updateField(event) {
     setForm((current) => ({ ...current, [event.target.name]: event.target.value }));
@@ -158,11 +230,41 @@ export default function App() {
               <span>@{chatPerson.username} · {chatPerson.isOnline ? 'Online' : 'Offline'}</span>
             </div>
           </div>
-          <div className="empty-chat">
-            <div className="empty-chat-icon">✦</div>
-            <h2>Your conversation starts here.</h2>
-            <p>This private chat is ready. We're building message delivery next.</p>
+          <div className="chat-messages" aria-live="polite">
+            {messages.length === 0 && !chatError && (
+              <div className="empty-chat">
+                <div className="empty-chat-icon">✦</div>
+                <h2>Your conversation starts here.</h2>
+                <p>Send a message to get things going.</p>
+              </div>
+            )}
+            {messages.map((item) => {
+              const mine = item.sender?._id === user._id;
+              return (
+                <div className={mine ? 'message-row mine' : 'message-row'} key={item._id}>
+                  <div className="message-bubble">
+                    {!mine && <span className="message-sender">{item.sender?.displayName || item.sender?.username || chatPerson.username}</span>}
+                    <p>{item.content}</p>
+                    <time>{new Date(item.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time>
+                  </div>
+                </div>
+              );
+            })}
+            {chatError && <p className="chat-error" role="alert">{chatError}</p>}
           </div>
+          <form className="message-composer" onSubmit={sendMessage}>
+            <input
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+              placeholder="Write a message…"
+              aria-label="Write a message"
+              maxLength={5000}
+              autoComplete="off"
+            />
+            <button className="primary-button" type="submit" disabled={!draft.trim() || sendingMessage}>
+              {sendingMessage ? 'Sending…' : 'Send'}
+            </button>
+          </form>
         </section>
       </main>
     );
