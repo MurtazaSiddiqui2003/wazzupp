@@ -391,7 +391,7 @@ export default function App() {
                     <span className="sidebar-person-copy"><strong>{nameFor(person)}</strong><small>@{person.username}</small></span>
                     <i className={person.isOnline ? 'online-dot online' : 'online-dot'} />
                   </button>
-                  <button className="mini-profile-button" onClick={() => { setProfilePerson(person); setActiveChat(null); }} aria-label={`View ${person.username}'s profile`}>···</button>
+                  <button className="mini-profile-button" onClick={() => { setProfilePerson(person); setContactNickname(nicknameMap[person._id] || ''); setActiveChat(null); }} aria-label={`View ${person.username}'s profile`}>···</button>
                 </article>
               ))}
             </section>
@@ -454,7 +454,7 @@ export default function App() {
             <>
               <header className="chat-main-header">
                 <button className="back-button mobile-back" onClick={() => setActiveChat(null)}>←</button>
-                <button className="chat-header-person" onClick={() => { setProfilePerson(selectedPerson); setActiveChat(null); }}>
+                <button className="chat-header-person" onClick={() => { setProfilePerson(selectedPerson); setContactNickname(nicknameMap[selectedPerson._id] || ''); setActiveChat(null); }}>
                   <span className="avatar-placeholder">{(selectedPerson.displayName || selectedPerson.username).slice(0, 1).toUpperCase()}</span>
                   <span><strong>{nameFor(selectedPerson)}</strong><small>{selectedPerson.isOnline ? 'Online' : 'Offline'}</small></span>
                 </button>
