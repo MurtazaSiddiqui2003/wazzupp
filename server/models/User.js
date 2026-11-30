@@ -33,6 +33,8 @@ const userSchema = new mongoose.Schema({
   status: { type: String, default: 'Hey there! I am using Wazzupp.' },
   isOnline: { type: Boolean, default: false },
   lastSeen: { type: Date, default: Date.now },
+  passwordResetToken: { type: String, select: false },
+  passwordResetExpires: { type: Date, select: false },
 }, { timestamps: true });
 
 userSchema.pre('save', async function hashPassword(next) {
