@@ -13,6 +13,7 @@ export default function App() {
   const [message, setMessage] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState([]);
+  const [conversations, setConversations] = useState([]);
   const [searchLoading, setSearchLoading] = useState(false);
   const [searchMessage, setSearchMessage] = useState('');
   const [activeChat, setActiveChat] = useState(null);
@@ -71,6 +72,22 @@ export default function App() {
       })
       .finally(() => setCheckingSession(false));
   }, [token]);
+
+  useEffect(() => {
+    if (!token || !user) {
+      setConversations([]);
+      return;
+    }
+    fetch(`${API_URL}/api/conversations`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.message || 'Unable to load chats.');
+        setConversations(data.conversations || []);
+      })
+      .catch((error) => console.error('Unable to load Wazzupp chats:', error.message));
+  }, [token, user]);
 
   useEffect(() => {
     activeChatRef.current = activeChat;
@@ -194,6 +211,10 @@ export default function App() {
       if (!response.ok) throw new Error(data.message || 'Unable to open this chat.');
       setActiveChat({ conversation: data.conversation, person });
       setProfilePerson(null);
+      fetch(`${API_URL}/api/conversations`, { headers: { Authorization: `Bearer ${token}` } })
+        .then((response) => response.json())
+        .then((result) => { if (result.success) setConversations(result.conversations || []); })
+        .catch(() => {});
     } catch (error) {
       setSearchMessage(error.message || 'Unable to open this chat right now.');
     } finally {
@@ -215,56 +236,113 @@ export default function App() {
     return <main className="app-shell"><section className="welcome-card"><div className="brand-mark">W</div><p className="subtitle">Restoring your session…</p></section></main>;
   }
 
-  if (user && activeChat) {
-    const chatPerson = activeChat.person;
+  if (user) {
+    const selectedConversationId = activeChat?.conversation?._id;
+    const selectedPerson = activeChat?.person;
     return (
-      <main className="app-shell">
-        <section className="welcome-card conversation-card">
-          <button className="back-button" onClick={() => setActiveChat(null)}>← Back to people</button>
-          <div className="chat-heading">
-            <button className="avatar-placeholder profile-avatar" onClick={() => { setProfilePerson(chatPerson); setActiveChat(null); }} aria-label={`View ${chatPerson.displayName || chatPerson.username}'s profile`}>
-              {(chatPerson.displayName || chatPerson.username).slice(0, 1).toUpperCase()}
-            </button>
-            <div className="user-result-copy">
-              <strong>{chatPerson.displayName || chatPerson.username}</strong>
-              <span>@{chatPerson.username} · {chatPerson.isOnline ? 'Online' : 'Offline'}</span>
-            </div>
-          </div>
-          <div className="chat-messages" aria-live="polite">
-            {messages.length === 0 && !chatError && (
-              <div className="empty-chat">
-                <div className="empty-chat-icon">✦</div>
-                <h2>Your conversation starts here.</h2>
-                <p>Send a message to get things going.</p>
-              </div>
-            )}
-            {messages.map((item) => {
-              const mine = item.sender?._id === user._id;
+      <main className={`messenger-shell${activeChat ? ' chat-selected' : ''}`}>
+        <aside className="chat-sidebar">
+          <header className="sidebar-topbar">
+            <div className="sidebar-brand"><div className="brand-mark">W</div><div><strong>Wazzupp<span>.</span></strong><small>Stay connected</small></div></div>
+            <button className="icon-button" onClick={logout} aria-label="Log out" title="Log out">↗</button>
+          </header>
+
+          <form className="sidebar-search" onSubmit={handleSearch}>
+            <span>⌕</span>
+            <input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Search people or chats..." aria-label="Search people or chats" />
+            <button type="submit" disabled={searchLoading} aria-label="Search">{searchLoading ? '…' : '↵'}</button>
+          </form>
+          {searchMessage && <p className="sidebar-search-message">{searchMessage}</p>}
+          {searchResults.length > 0 && (
+            <section className="sidebar-search-results">
+              <div className="sidebar-section-label">PEOPLE</div>
+              {searchResults.map((person) => (
+                <article className="sidebar-person" key={person._id}>
+                  <button className="sidebar-person-main" onClick={() => openChat(person)}>
+                    <span className="avatar-placeholder">{(person.displayName || person.username).slice(0, 1).toUpperCase()}</span>
+                    <span className="sidebar-person-copy"><strong>{person.displayName || person.username}</strong><small>@{person.username}</small></span>
+                    <i className={person.isOnline ? 'online-dot online' : 'online-dot'} />
+                  </button>
+                  <button className="mini-profile-button" onClick={() => { setProfilePerson(person); setActiveChat(null); }} aria-label={`View ${person.username}'s profile`}>···</button>
+                </article>
+              ))}
+            </section>
+          )}
+
+          <div className="sidebar-section-heading"><span>CHATS</span><span className="chat-count">{conversations.length}</span></div>
+          <div className="conversation-list">
+            {conversations.length === 0 && <div className="sidebar-empty">Your recent conversations will appear here.</div>}
+            {conversations.map((conversation) => {
+              const person = conversation.otherMember || conversation.members?.find((member) => member._id !== user._id);
+              if (!person) return null;
+              const preview = conversation.latestMessage?.content || 'Start a conversation';
               return (
-                <div className={mine ? 'message-row mine' : 'message-row'} key={item._id}>
-                  <div className="message-bubble">
-                    {!mine && <span className="message-sender">{item.sender?.displayName || item.sender?.username || chatPerson.username}</span>}
-                    <p>{item.content}</p>
-                    <time>{new Date(item.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time>
-                  </div>
-                </div>
+                <button className={selectedConversationId === conversation._id ? 'conversation-list-item selected' : 'conversation-list-item'} key={conversation._id} onClick={() => { setProfilePerson(null); setActiveChat({ conversation, person }); }}>
+                  <span className="avatar-wrap"><span className="avatar-placeholder">{(person.displayName || person.username).slice(0, 1).toUpperCase()}</span><i className={person.isOnline ? 'online-dot online' : 'online-dot'} /></span>
+                  <span className="conversation-list-copy"><strong>{person.displayName || person.username}</strong><small>{preview}</small></span>
+                  <span className="conversation-list-meta">{conversation.latestMessage ? new Date(conversation.latestMessage.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric' }) : ''}</span>
+                </button>
               );
             })}
-            {chatError && <p className="chat-error" role="alert">{chatError}</p>}
           </div>
-          <form className="message-composer" onSubmit={sendMessage}>
-            <input
-              value={draft}
-              onChange={(event) => setDraft(event.target.value)}
-              placeholder="Write a message…"
-              aria-label="Write a message"
-              maxLength={5000}
-              autoComplete="off"
-            />
-            <button className="primary-button" type="submit" disabled={!draft.trim() || sendingMessage}>
-              {sendingMessage ? 'Sending…' : 'Send'}
-            </button>
-          </form>
+          <footer className="sidebar-account">
+            <span className="avatar-placeholder">{(user.displayName || user.username).slice(0, 1).toUpperCase()}</span>
+            <span><strong>{user.displayName || user.username}</strong><small>@{user.username}</small></span>
+            <button className="icon-button" onClick={logout} aria-label="Log out">↗</button>
+          </footer>
+        </aside>
+
+        <section className="chat-main">
+          {profilePerson ? (
+            <div className="chat-welcome profile-main">
+              <button className="back-button mobile-back" onClick={() => setProfilePerson(null)}>← Back</button>
+              <div className="avatar-placeholder profile-large-avatar">{(profilePerson.displayName || profilePerson.username).slice(0, 1).toUpperCase()}</div>
+              <h2>{profilePerson.displayName || profilePerson.username}</h2>
+              <p className="profile-username">@{profilePerson.username}</p>
+              <p className={profilePerson.isOnline ? 'profile-presence online' : 'profile-presence'}>{profilePerson.isOnline ? 'Online now' : 'Offline'}</p>
+              <p className="profile-status">{profilePerson.status || 'Hey there! I am using Wazzupp.'}</p>
+              <button className="primary-button profile-message-button" onClick={() => openChat(profilePerson)} disabled={openingChat}>{openingChat ? 'Opening chat…' : 'Message'}</button>
+            </div>
+          ) : activeChat ? (
+            <>
+              <header className="chat-main-header">
+                <button className="back-button mobile-back" onClick={() => setActiveChat(null)}>←</button>
+                <button className="chat-header-person" onClick={() => { setProfilePerson(selectedPerson); setActiveChat(null); }}>
+                  <span className="avatar-placeholder">{(selectedPerson.displayName || selectedPerson.username).slice(0, 1).toUpperCase()}</span>
+                  <span><strong>{selectedPerson.displayName || selectedPerson.username}</strong><small>{selectedPerson.isOnline ? 'Online' : 'Offline'}</small></span>
+                </button>
+                <button className="icon-button" onClick={() => { setProfilePerson(selectedPerson); setActiveChat(null); }} aria-label="View profile">···</button>
+              </header>
+              <div className="chat-messages" aria-live="polite">
+                {messages.length === 0 && !chatError && (
+                  <div className="empty-chat"><div className="empty-chat-icon">✦</div><h2>Your conversation starts here.</h2><p>Send a message to get things going.</p></div>
+                )}
+                {messages.map((item) => {
+                  const mine = item.sender?._id === user._id;
+                  return (
+                    <div className={mine ? 'message-row mine' : 'message-row'} key={item._id}>
+                      <div className="message-bubble">
+                        {!mine && <span className="message-sender">{item.sender?.displayName || item.sender?.username || selectedPerson.username}</span>}
+                        <p>{item.content}</p>
+                        <time>{new Date(item.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time>
+                      </div>
+                    </div>
+                  );
+                })}
+                {chatError && <p className="chat-error" role="alert">{chatError}</p>}
+              </div>
+              <form className="message-composer" onSubmit={sendMessage}>
+                <input value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Write a message…" aria-label="Write a message" maxLength={5000} autoComplete="off" />
+                <button className="primary-button" type="submit" disabled={!draft.trim() || sendingMessage}>{sendingMessage ? 'Sending…' : 'Send'}</button>
+              </form>
+            </>
+          ) : (
+            <div className="chat-welcome">
+              <div className="welcome-illustration">✦</div>
+              <h1>Welcome to Wazzupp<span>.</span></h1>
+              <p>Select a conversation to start messaging, or search for someone new.</p>
+            </div>
+          )}
         </section>
       </main>
     );
