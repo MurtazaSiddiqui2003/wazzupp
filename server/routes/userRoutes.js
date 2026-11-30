@@ -1,5 +1,7 @@
 const express = require('express');
+const mongoose = require('mongoose');
 const User = require('../models/User');
+const ContactNickname = require('../models/ContactNickname');
 const protect = require('../middleware/auth');
 
 const router = express.Router();
@@ -8,11 +10,9 @@ const router = express.Router();
 router.get('/search', protect, async (req, res) => {
   try {
     const query = String(req.query.q || '').trim();
-    if (query.length < 2) {
-      return res.json({ success: true, users: [] });
-    }
+    if (query.length < 2) return res.json({ success: true, users: [] });
 
-    const escaped = query.replace(/[.*+?^$(){}|[\]\\]/g, '\\$&');
+    const escaped = query.replace(/[.*+?^$(){}|[\\]\\\\]/g, '\\$&');
     const pattern = new RegExp(escaped, 'i');
     const users = await User.find({
       _id: { $ne: req.user._id },
@@ -23,13 +23,72 @@ router.get('/search', protect, async (req, res) => {
       .limit(20)
       .lean();
 
-    res.json({
-      success: true,
-      users: users.map((user) => ({ ...user, displayName: user.displayName || user.username })),
-    });
+    res.json({ success: true, users: users.map((user) => ({ ...user, displayName: user.displayName || user.username })) });
   } catch (error) {
     console.error('User search error:', error);
     res.status(500).json({ success: false, message: 'Unable to search users right now.' });
+  }
+});
+
+// Update the signed-in user's public profile.
+router.patch('/me', protect, async (req, res) => {
+  try {
+    const displayName = String(req.body.displayName ?? '').trim();
+    const status = String(req.body.status ?? '').trim();
+    if (displayName.length > 40) return res.status(400).json({ success: false, message: 'Display name must be 40 characters or fewer.' });
+    if (status.length > 120) return res.status(400).json({ success: false, message: 'Status must be 120 characters or fewer.' });
+
+    const user = await User.findByIdAndUpdate(
+      req.user._id,
+      { $set: { displayName, status } },
+      { new: true, runValidators: true }
+    ).select('username displayName avatar status isOnline lastSeen email');
+
+    return res.json({ success: true, user });
+  } catch (error) {
+    console.error('Update profile error:', error);
+    return res.status(500).json({ success: false, message: 'Unable to update your profile right now.' });
+  }
+});
+
+// List private nicknames assigned by the signed-in user.
+router.get('/nicknames', protect, async (req, res) => {
+  try {
+    const entries = await ContactNickname.find({ owner: req.user._id }).lean();
+    return res.json({ success: true, nicknames: entries });
+  } catch (error) {
+    console.error('Load nicknames error:', error);
+    return res.status(500).json({ success: false, message: 'Unable to load your contact nicknames.' });
+  }
+});
+
+// Set or clear a nickname visible only to the signed-in user.
+router.put('/:userId/nickname', protect, async (req, res) => {
+  try {
+    const { userId } = req.params;
+    if (!mongoose.isValidObjectId(userId) || userId === req.user._id.toString()) {
+      return res.status(400).json({ success: false, message: 'Choose a valid contact.' });
+    }
+    const contact = await User.findById(userId).select('_id');
+    if (!contact) return res.status(404).json({ success: false, message: 'That account could not be found.' });
+
+    const nickname = String(req.body.nickname || '').trim();
+    if (nickname.length > 40) return res.status(400).json({ success: false, message: 'Nickname must be 40 characters or fewer.' });
+
+    if (!nickname) {
+      await ContactNickname.deleteOne({ owner: req.user._id, contact: userId });
+      return res.json({ success: true, nickname: '' });
+    }
+
+    const entry = await ContactNickname.findOneAndUpdate(
+      { owner: req.user._id, contact: userId },
+      { $set: { nickname } },
+      { new: true, upsert: true, runValidators: true }
+    );
+    return res.json({ success: true, nickname: entry.nickname });
+  } catch (error) {
+    console.error('Save contact nickname error:', error);
+    return res.status(500).json({ success: false, message: 'Unable to save this nickname.' });
   }
 });
 
