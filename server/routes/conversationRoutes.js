@@ -22,6 +22,7 @@ router.get('/', protect, async (req, res) => {
 
     const visibleConversations = conversations.map((conversation) => ({
       ...conversation,
+      unreadCount: conversation.unreadCounts?.find((entry) => entry.user.toString() === req.user._id.toString())?.count || 0,
       otherMember: conversation.members.find(
         (member) => member._id.toString() !== req.user._id.toString()
       ) || null,
@@ -65,6 +66,32 @@ router.post('/private/:userId', protect, async (req, res) => {
   } catch (error) {
     console.error('Open private conversation error:', error);
     return res.status(500).json({ success: false, message: 'Unable to open this conversation right now.' });
+  }
+});
+
+// Mark incoming messages as read for the current member.
+router.patch('/:conversationId/read', protect, async (req, res) => {
+  try {
+    const { conversationId } = req.params;
+    if (!mongoose.isValidObjectId(conversationId)) return res.status(400).json({ success: false, message: 'Invalid conversation.' });
+    const conversation = await Conversation.findOne({ _id: conversationId, members: req.user._id });
+    if (!conversation) return res.status(404).json({ success: false, message: 'Conversation not found.' });
+
+    const result = await Message.updateMany(
+      { conversation: conversationId, sender: { $ne: req.user._id }, 'readBy.user': { $ne: req.user._id } },
+      { $addToSet: { readBy: { user: req.user._id, readAt: new Date() } } }
+    );
+    const entry = conversation.unreadCounts.find((item) => item.user.toString() === req.user._id.toString());
+    if (entry) entry.count = 0;
+    else conversation.unreadCounts.push({ user: req.user._id, count: 0 });
+    await conversation.save();
+
+    const io = req.app.get('io');
+    if (io) io.to(`conversation:${conversationId}`).emit('conversation:read', { conversationId, userId: req.user._id.toString() });
+    return res.json({ success: true, modifiedCount: result.modifiedCount });
+  } catch (error) {
+    console.error('Mark messages read error:', error);
+    return res.status(500).json({ success: false, message: 'Unable to mark messages as read.' });
   }
 });
 
@@ -129,6 +156,12 @@ router.post('/:conversationId/messages', protect, async (req, res) => {
 
     conversation.latestMessage = message._id;
     conversation.updatedAt = new Date();
+    for (const memberId of conversation.members) {
+      if (memberId.toString() === req.user._id.toString()) continue;
+      const unread = conversation.unreadCounts.find((entry) => entry.user.toString() === memberId.toString());
+      if (unread) unread.count += 1;
+      else conversation.unreadCounts.push({ user: memberId, count: 1 });
+    }
     await conversation.save();
 
     const populatedMessage = await Message.findById(message._id)
