@@ -176,3 +176,8 @@ input::placeholder { color: #737d98; }
 
 .brand-logo { object-fit: contain; padding: 5px; color: inherit; background: transparent; border-radius: 14px; }
 .sidebar-brand .brand-logo { padding: 2px; }
+
+.auth-subheading { margin: 4px 0 8px; font: 700 21px Manrope, sans-serif; }
+.auth-description { margin: 0 0 20px; color: #929bb3; font-size: 12px; line-height: 1.6; }
+.text-button { border: 0; padding: 8px; color: #aab6ff; background: transparent; cursor: pointer; font-size: 12px; font-weight: 700; }
+.forgot-link { display: block; margin: 10px auto 0; }
