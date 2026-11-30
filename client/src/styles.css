@@ -164,3 +164,11 @@ input::placeholder { color: #737d98; }
 @media (min-width: 761px) {
   .app-shell:has(.messenger-shell) { display: block; padding: 0; background: #101522; }
 }
+
+.sidebar-actions { display: flex; align-items: center; gap: 8px; }
+.conversation-list-item.has-unread .conversation-list-copy strong { color: #ffffff; font-weight: 800; }
+.conversation-list-item.has-unread .conversation-list-copy small { color: #d9def0; font-weight: 600; }
+.conversation-list-trailing { display: flex; flex-direction: column; align-items: flex-end; gap: 7px; align-self: stretch; justify-content: space-between; }
+.unread-badge { min-width: 19px; height: 19px; display: inline-flex; align-items: center; justify-content: center; padding: 0 6px; border-radius: 999px; color: #101522; background: #aab6ff; font-size: 10px; font-weight: 800; }
+.conversation-list-item.has-unread { background: rgba(170,182,255,.055); }
+.conversation-list-item.has-unread.selected { background: rgba(170,182,255,.14); }
