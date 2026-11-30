@@ -8,6 +8,32 @@ const protect = require('../middleware/auth');
 
 const router = express.Router();
 
+// List the signed-in user's conversations, newest activity first.
+router.get('/', protect, async (req, res) => {
+  try {
+    const conversations = await Conversation.find({ members: req.user._id })
+      .sort({ updatedAt: -1 })
+      .populate('members', 'username displayName avatar status isOnline lastSeen')
+      .populate({
+        path: 'latestMessage',
+        populate: { path: 'sender', select: 'username displayName avatar' },
+      })
+      .lean();
+
+    const visibleConversations = conversations.map((conversation) => ({
+      ...conversation,
+      otherMember: conversation.members.find(
+        (member) => member._id.toString() !== req.user._id.toString()
+      ) || null,
+    }));
+
+    return res.json({ success: true, conversations: visibleConversations });
+  } catch (error) {
+    console.error('List conversations error:', error);
+    return res.status(500).json({ success: false, message: 'Unable to load your chats right now.' });
+  }
+});
+
 // Open or create a private one-to-one conversation.
 router.post('/private/:userId', protect, async (req, res) => {
   try {
