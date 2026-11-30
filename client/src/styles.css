@@ -181,3 +181,10 @@ input::placeholder { color: #737d98; }
 .auth-description { margin: 0 0 20px; color: #929bb3; font-size: 12px; line-height: 1.6; }
 .text-button { border: 0; padding: 8px; color: #aab6ff; background: transparent; cursor: pointer; font-size: 12px; font-weight: 700; }
 .forgot-link { display: block; margin: 10px auto 0; }
+
+.profile-edit-form { width: min(100%, 340px); display: grid; gap: 14px; margin-top: 20px; text-align: left; }
+.profile-edit-form label { display: grid; gap: 7px; color: #aeb8d0; font-size: 11px; font-weight: 700; }
+.profile-edit-form input { width: 100%; min-height: 44px; border: 1px solid rgba(255,255,255,.12); border-radius: 10px; padding: 11px 13px; color: #f4f5fb; background: #1b2335; font: inherit; }
+.profile-edit-form .primary-button { width: 100%; }
+.profile-public-name, .profile-feedback { color: #929bb3; font-size: 11px; }
+.nickname-form { margin-top: 14px; }
