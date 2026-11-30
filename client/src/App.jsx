@@ -23,6 +23,10 @@ export default function App() {
   const [searchMessage, setSearchMessage] = useState('');
   const [activeChat, setActiveChat] = useState(null);
   const [profilePerson, setProfilePerson] = useState(null);
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [profileForm, setProfileForm] = useState({ displayName: '', status: '' });
+  const [contactNickname, setContactNickname] = useState('');
+  const [nicknameMap, setNicknameMap] = useState({});
   const [openingChat, setOpeningChat] = useState(false);
   const [messages, setMessages] = useState([]);
   const [draft, setDraft] = useState('');
@@ -151,6 +155,35 @@ export default function App() {
     };
   }, [activeChat, token]);
 
+  useEffect(() => {
+    if (!token || !user) return;
+    setProfileForm({ displayName: user.displayName || '', status: user.status || '' });
+    fetch(`${API_URL}/api/users/nicknames`, { headers: { Authorization: `Bearer ${token}` } })
+      .then((response) => response.json())
+      .then((data) => { if (data.success) { const next = {}; (data.nicknames || []).forEach((entry) => { next[entry.contact] = entry.nickname; }); setNicknameMap(next); } })
+      .catch(() => {});
+  }, [token, user]);
+
+  function nameFor(person) { return nicknameMap[person?._id] || person?.displayName || person?.username || 'Wazzupp user'; }
+
+  async function saveProfile(event) {
+    event.preventDefault(); setLoading(true); setMessage('');
+    try {
+      const response = await fetch(`${API_URL}/api/users/me`, { method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(profileForm) });
+      const data = await response.json(); if (!response.ok) throw new Error(data.message || 'Unable to update profile.');
+      setUser(data.user); setEditingProfile(false); setMessage('Profile updated successfully.');
+    } catch (error) { setMessage(error.message || 'Unable to update profile.'); } finally { setLoading(false); }
+  }
+
+  async function saveContactNickname(event) {
+    event.preventDefault(); if (!profilePerson) return; setLoading(true); setMessage('');
+    try {
+      const response = await fetch(`${API_URL}/api/users/${profilePerson._id}/nickname`, { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ nickname: contactNickname }) });
+      const data = await response.json(); if (!response.ok) throw new Error(data.message || 'Unable to save nickname.');
+      setNicknameMap((current) => { const next = { ...current }; if (data.nickname) next[profilePerson._id] = data.nickname; else delete next[profilePerson._id]; return next; });
+      setMessage(data.nickname ? 'Private nickname saved.' : 'Private nickname removed.');
+    } catch (error) { setMessage(error.message || 'Unable to save nickname.'); } finally { setLoading(false); }
+  }
   async function sendMessage(event) {
     event.preventDefault();
     const content = draft.trim();
@@ -304,6 +337,7 @@ export default function App() {
       if (!response.ok) throw new Error(data.message || 'Unable to open this chat.');
       setActiveChat({ conversation: data.conversation, person });
       setProfilePerson(null);
+      setContactNickname(nicknameMap[person._id] || '');
       fetch(`${API_URL}/api/conversations`, { headers: { Authorization: `Bearer ${token}` } })
         .then((response) => response.json())
         .then((result) => { if (result.success) setConversations(result.conversations || []); })
@@ -321,6 +355,7 @@ export default function App() {
     setUser(null);
     setActiveChat(null);
     setProfilePerson(null);
+    setEditingProfile(false);
     setMessage('');
     setMode('login');
   }
@@ -333,7 +368,7 @@ export default function App() {
     const selectedConversationId = activeChat?.conversation?._id;
     const selectedPerson = activeChat?.person;
     return (
-      <main className={`messenger-shell${activeChat ? ' chat-selected' : ''}`}>
+      <main className={`messenger-shell${activeChat || profilePerson || editingProfile ? ' chat-selected' : ''}`}>
         <aside className="chat-sidebar">
           <header className="sidebar-topbar">
             <div className="sidebar-brand"><img className="brand-mark brand-logo" src="/images/Wazzupp%20Logo.png" alt="Wazzupp" /><div><strong>Wazzupp<span>.</span></strong><small>Stay connected</small></div></div>
@@ -353,7 +388,7 @@ export default function App() {
                 <article className="sidebar-person" key={person._id}>
                   <button className="sidebar-person-main" onClick={() => openChat(person)}>
                     <span className="avatar-placeholder">{(person.displayName || person.username).slice(0, 1).toUpperCase()}</span>
-                    <span className="sidebar-person-copy"><strong>{person.displayName || person.username}</strong><small>@{person.username}</small></span>
+                    <span className="sidebar-person-copy"><strong>{nameFor(person)}</strong><small>@{person.username}</small></span>
                     <i className={person.isOnline ? 'online-dot online' : 'online-dot'} />
                   </button>
                   <button className="mini-profile-button" onClick={() => { setProfilePerson(person); setActiveChat(null); }} aria-label={`View ${person.username}'s profile`}>···</button>
@@ -382,16 +417,34 @@ export default function App() {
           <footer className="sidebar-account">
             <span className="avatar-placeholder">{(user.displayName || user.username).slice(0, 1).toUpperCase()}</span>
             <span><strong>{user.displayName || user.username}</strong><small>@{user.username}</small></span>
-            <button className="icon-button" onClick={logout} aria-label="Log out">↗</button>
+            <button className="icon-button" onClick={() => { setEditingProfile(true); setProfilePerson(null); setActiveChat(null); setProfileForm({ displayName: user.displayName || '', status: user.status || '' }); }} aria-label="Edit profile" title="Edit profile">✎</button>
           </footer>
         </aside>
 
         <section className="chat-main">
-          {profilePerson ? (
+          {editingProfile ? (
+            <div className="chat-welcome profile-main">
+              <button className="back-button mobile-back" onClick={() => setEditingProfile(false)}>← Back</button>
+              <div className="avatar-placeholder profile-large-avatar">{(user.displayName || user.username).slice(0, 1).toUpperCase()}</div>
+              <h2>Edit your profile</h2>
+              <form className="profile-edit-form" onSubmit={saveProfile}>
+                <label>Public display name<input maxLength={40} value={profileForm.displayName} onChange={(event) => setProfileForm((current) => ({ ...current, displayName: event.target.value }))} placeholder="Your name" /></label>
+                <label>About / status<input maxLength={120} value={profileForm.status} onChange={(event) => setProfileForm((current) => ({ ...current, status: event.target.value }))} placeholder="Hey there! I am using Wazzupp." /></label>
+                <button className="primary-button profile-message-button" type="submit" disabled={loading}>{loading ? 'Saving…' : 'Save profile'}</button>
+              </form>
+              {message && <p className="profile-feedback">{message}</p>}
+            </div>
+          ) : profilePerson ? (
             <div className="chat-welcome profile-main">
               <button className="back-button mobile-back" onClick={() => setProfilePerson(null)}>← Back</button>
               <div className="avatar-placeholder profile-large-avatar">{(profilePerson.displayName || profilePerson.username).slice(0, 1).toUpperCase()}</div>
-              <h2>{profilePerson.displayName || profilePerson.username}</h2>
+              <h2>{nameFor(profilePerson)}</h2>
+              <p className="profile-public-name">Public name: {profilePerson.displayName || profilePerson.username}</p>
+              <form className="profile-edit-form nickname-form" onSubmit={saveContactNickname}>
+                <label>Your private nickname<input maxLength={40} value={contactNickname} onChange={(event) => setContactNickname(event.target.value)} placeholder="Only you can see this nickname" /></label>
+                <button className="primary-button profile-message-button" type="submit" disabled={loading}>{loading ? 'Saving…' : 'Save private nickname'}</button>
+              </form>
+              {message && <p className="profile-feedback">{message}</p>
               <p className="profile-username">@{profilePerson.username}</p>
               <p className={profilePerson.isOnline ? 'profile-presence online' : 'profile-presence'}>{profilePerson.isOnline ? 'Online now' : 'Offline'}</p>
               <p className="profile-status">{profilePerson.status || 'Hey there! I am using Wazzupp.'}</p>
@@ -403,7 +456,7 @@ export default function App() {
                 <button className="back-button mobile-back" onClick={() => setActiveChat(null)}>←</button>
                 <button className="chat-header-person" onClick={() => { setProfilePerson(selectedPerson); setActiveChat(null); }}>
                   <span className="avatar-placeholder">{(selectedPerson.displayName || selectedPerson.username).slice(0, 1).toUpperCase()}</span>
-                  <span><strong>{selectedPerson.displayName || selectedPerson.username}</strong><small>{selectedPerson.isOnline ? 'Online' : 'Offline'}</small></span>
+                  <span><strong>{nameFor(selectedPerson)}</strong><small>{selectedPerson.isOnline ? 'Online' : 'Offline'}</small></span>
                 </button>
                 <button className="icon-button" onClick={() => { setProfilePerson(selectedPerson); setActiveChat(null); }} aria-label="View profile">···</button>
               </header>
