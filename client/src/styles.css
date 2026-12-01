@@ -188,3 +188,10 @@ input::placeholder { color: #737d98; }
 .profile-edit-form .primary-button { width: 100%; }
 .profile-public-name, .profile-feedback { color: #929bb3; font-size: 11px; }
 .nickname-form { margin-top: 14px; }
+
+
+/* Profile pictures */
+.avatar-image { display: block; object-fit: cover; overflow: hidden; }
+.profile-large-avatar.avatar-image { display: block; }
+.avatar-file-input { display: none; }
+.avatar-upload-button { width: min(100%, 220px); margin: -5px auto 4px; }
