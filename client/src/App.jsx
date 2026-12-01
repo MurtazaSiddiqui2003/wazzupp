@@ -444,7 +444,7 @@ export default function App() {
                 <label>Your private nickname<input maxLength={40} value={contactNickname} onChange={(event) => setContactNickname(event.target.value)} placeholder="Only you can see this nickname" /></label>
                 <button className="primary-button profile-message-button" type="submit" disabled={loading}>{loading ? 'Saving…' : 'Save private nickname'}</button>
               </form>
-              {message && <p className="profile-feedback">{message}</p>
+              {message && <p className="profile-feedback">{message}</p>}
               <p className="profile-username">@{profilePerson.username}</p>
               <p className={profilePerson.isOnline ? 'profile-presence online' : 'profile-presence'}>{profilePerson.isOnline ? 'Online now' : 'Offline'}</p>
               <p className="profile-status">{profilePerson.status || 'Hey there! I am using Wazzupp.'}</p>
