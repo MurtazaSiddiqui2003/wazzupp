@@ -127,7 +127,7 @@ export default function App() {
 
   useEffect(() => {
     if (!user) return;
-    const match = currentPath.match(/^\\/chat\\/([a-f\\d]{24})\\/?$/i);
+    const match = currentPath.match(/^\/chat\/([a-f\d]{24})\/?$/i);
     if (match) {
       const conversation = conversations.find((item) => item._id === match[1]);
       if (conversation) {
