@@ -43,7 +43,7 @@ router.post('/avatar/sign', protect, async (req, res) => {
     const timestamp = Math.floor(Date.now() / 1000);
     const folder = `wazzupp/avatars/${req.user._id}`;
     const payload = `folder=${folder}&timestamp=${timestamp}${apiSecret}`;
-    const signature = crypto.createHash('sha1').update(payload).digest('hex');
+    const signature = crypto.createHash('sha256').update(payload).digest('hex');
     return res.json({ success: true, cloudName, apiKey, timestamp, folder, signature });
   } catch (error) {
     console.error('Avatar signature error:', error);
