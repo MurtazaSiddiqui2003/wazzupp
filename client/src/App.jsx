@@ -22,6 +22,7 @@ export default function App() {
   const [searchLoading, setSearchLoading] = useState(false);
   const [searchMessage, setSearchMessage] = useState('');
   const [activeChat, setActiveChat] = useState(null);
+  const [currentPath, setCurrentPath] = useState(() => window.location.pathname);
   const [profilePerson, setProfilePerson] = useState(null);
   const [editingProfile, setEditingProfile] = useState(false);
   const [profileForm, setProfileForm] = useState({ displayName: '', status: '' });
@@ -117,6 +118,28 @@ export default function App() {
       })
       .catch((error) => console.error('Unable to load Wazzupp chats:', error.message));
   }, [token, user]);
+
+  useEffect(() => {
+    const handlePopState = () => setCurrentPath(window.location.pathname);
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  useEffect(() => {
+    if (!user) return;
+    const match = currentPath.match(/^\\/chat\\/([a-f\\d]{24})\\/?$/i);
+    if (match) {
+      const conversation = conversations.find((item) => item._id === match[1]);
+      if (conversation) {
+        const person = conversation.otherMember || conversation.members?.find((member) => member._id !== user._id);
+        if (person) setActiveChat((current) => current?.conversation?._id === conversation._id ? current : { conversation, person });
+      }
+    } else if (currentPath === '/' || currentPath === '') {
+      setActiveChat(null);
+      setProfilePerson(null);
+      setEditingProfile(false);
+    }
+  }, [currentPath, conversations, user]);
 
   useEffect(() => {
     activeChatRef.current = activeChat;
@@ -325,6 +348,23 @@ export default function App() {
     }
   }
 
+  function navigateToConversation(conversation, person) {
+    const nextPath = `/chat/${conversation._id}`;
+    if (window.location.pathname !== nextPath) window.history.pushState({}, '', nextPath);
+    setCurrentPath(nextPath);
+    setProfilePerson(null);
+    setEditingProfile(false);
+    setActiveChat({ conversation, person });
+  }
+
+  function navigateToInbox() {
+    if (window.location.pathname !== '/') window.history.pushState({}, '', '/');
+    setCurrentPath('/');
+    setActiveChat(null);
+    setProfilePerson(null);
+    setEditingProfile(false);
+  }
+
   async function openChat(person) {
     setOpeningChat(true);
     setSearchMessage('');
@@ -335,8 +375,7 @@ export default function App() {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.message || 'Unable to open this chat.');
-      setActiveChat({ conversation: data.conversation, person });
-      setProfilePerson(null);
+      navigateToConversation(data.conversation, person);
       setContactNickname(nicknameMap[person._id] || '');
       fetch(`${API_URL}/api/conversations`, { headers: { Authorization: `Bearer ${token}` } })
         .then((response) => response.json())
@@ -406,7 +445,7 @@ export default function App() {
               const preview = conversation.latestMessage?.content || 'Start a conversation';
               const unreadCount = conversation.unreadCount || 0;
               return (
-                <button className={`conversation-list-item${selectedConversationId === conversation._id ? ' selected' : ''}${unreadCount > 0 ? ' has-unread' : ''}`} key={conversation._id} onClick={() => { setProfilePerson(null); setActiveChat({ conversation, person }); }}>
+                <button className={`conversation-list-item${selectedConversationId === conversation._id ? ' selected' : ''}${unreadCount > 0 ? ' has-unread' : ''}`} key={conversation._id} onClick={() => navigateToConversation(conversation, person)}>
                   <span className="avatar-wrap"><span className="avatar-placeholder">{(person.displayName || person.username).slice(0, 1).toUpperCase()}</span><i className={person.isOnline ? 'online-dot online' : 'online-dot'} /></span>
                   <span className="conversation-list-copy"><strong>{person.displayName || person.username}</strong><small>{preview}</small></span>
                   <span className="conversation-list-trailing"><span className="conversation-list-meta">{conversation.latestMessage ? new Date(conversation.latestMessage.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric' }) : ''}</span>{unreadCount > 0 && <span className="unread-badge">{unreadCount > 99 ? '99+' : unreadCount}</span>}</span>
@@ -453,7 +492,7 @@ export default function App() {
           ) : activeChat ? (
             <>
               <header className="chat-main-header">
-                <button className="back-button mobile-back" onClick={() => setActiveChat(null)}>←</button>
+                <button className="back-button mobile-back" onClick={navigateToInbox}>←</button>
                 <button className="chat-header-person" onClick={() => { setProfilePerson(selectedPerson); setContactNickname(nicknameMap[selectedPerson._id] || ''); setActiveChat(null); }}>
                   <span className="avatar-placeholder">{(selectedPerson.displayName || selectedPerson.username).slice(0, 1).toUpperCase()}</span>
                   <span><strong>{nameFor(selectedPerson)}</strong><small>{selectedPerson.isOnline ? 'Online' : 'Offline'}</small></span>
