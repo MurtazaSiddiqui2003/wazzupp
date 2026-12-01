@@ -34,7 +34,9 @@ router.get('/search', protect, async (req, res) => {
 // Create a short-lived Cloudinary upload signature for this user's avatar.
 router.post('/avatar/sign', protect, async (req, res) => {
   try {
-    const { CLOUDINARY_CLOUD_NAME: cloudName, CLOUDINARY_API_KEY: apiKey, CLOUDINARY_API_SECRET: apiSecret } = process.env;
+    const cloudName = (process.env.CLOUDINARY_CLOUD_NAME || '').trim();
+    const apiKey = (process.env.CLOUDINARY_API_KEY || '').trim();
+    const apiSecret = (process.env.CLOUDINARY_API_SECRET || '').trim();
     if (!cloudName || !apiKey || !apiSecret) {
       return res.status(503).json({ success: false, message: 'Image uploads are not configured yet. Please try again later.' });
     }
