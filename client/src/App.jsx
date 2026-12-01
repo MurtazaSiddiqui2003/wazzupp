@@ -447,7 +447,7 @@ export default function App() {
               return (
                 <button className={`conversation-list-item${selectedConversationId === conversation._id ? ' selected' : ''}${unreadCount > 0 ? ' has-unread' : ''}`} key={conversation._id} onClick={() => navigateToConversation(conversation, person)}>
                   <span className="avatar-wrap"><span className="avatar-placeholder">{(person.displayName || person.username).slice(0, 1).toUpperCase()}</span><i className={person.isOnline ? 'online-dot online' : 'online-dot'} /></span>
-                  <span className="conversation-list-copy"><strong>{person.displayName || person.username}</strong><small>{preview}</small></span>
+                  <span className="conversation-list-copy"><strong>{nameFor(person)}</strong><small>{preview}</small></span>
                   <span className="conversation-list-trailing"><span className="conversation-list-meta">{conversation.latestMessage ? new Date(conversation.latestMessage.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric' }) : ''}</span>{unreadCount > 0 && <span className="unread-badge">{unreadCount > 99 ? '99+' : unreadCount}</span>}</span>
                 </button>
               );
