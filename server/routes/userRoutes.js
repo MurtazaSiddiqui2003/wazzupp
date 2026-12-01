@@ -1,5 +1,6 @@
 const express = require('express');
 const mongoose = require('mongoose');
+const crypto = require('crypto');
 const User = require('../models/User');
 const ContactNickname = require('../models/ContactNickname');
 const protect = require('../middleware/auth');
@@ -27,6 +28,49 @@ router.get('/search', protect, async (req, res) => {
   } catch (error) {
     console.error('User search error:', error);
     res.status(500).json({ success: false, message: 'Unable to search users right now.' });
+  }
+});
+
+// Create a short-lived Cloudinary upload signature for this user's avatar.
+router.post('/avatar/sign', protect, async (req, res) => {
+  try {
+    const { CLOUDINARY_CLOUD_NAME: cloudName, CLOUDINARY_API_KEY: apiKey, CLOUDINARY_API_SECRET: apiSecret } = process.env;
+    if (!cloudName || !apiKey || !apiSecret) {
+      return res.status(503).json({ success: false, message: 'Image uploads are not configured yet. Please try again later.' });
+    }
+    const timestamp = Math.floor(Date.now() / 1000);
+    const folder = `wazzupp/avatars/${req.user._id}`;
+    const payload = `folder=${folder}&timestamp=${timestamp}${apiSecret}`;
+    const signature = crypto.createHash('sha1').update(payload).digest('hex');
+    return res.json({ success: true, cloudName, apiKey, timestamp, folder, signature });
+  } catch (error) {
+    console.error('Avatar signature error:', error);
+    return res.status(500).json({ success: false, message: 'Unable to prepare your image upload.' });
+  }
+});
+
+// Save only an image uploaded into this account's signed avatar folder.
+router.patch('/avatar', protect, async (req, res) => {
+  try {
+    const { secure_url: secureUrl, public_id: publicId } = req.body || {};
+    const expectedFolder = `wazzupp/avatars/${req.user._id}/`;
+    let validUrl = false;
+    try {
+      const parsed = new URL(String(secureUrl || ''));
+      validUrl = parsed.protocol === 'https:' && parsed.hostname === 'res.cloudinary.com';
+    } catch (_error) {}
+    if (!validUrl || typeof publicId !== 'string' || !publicId.startsWith(expectedFolder)) {
+      return res.status(400).json({ success: false, message: 'Please upload a valid profile picture.' });
+    }
+    const user = await User.findByIdAndUpdate(
+      req.user._id,
+      { $set: { avatar: secureUrl } },
+      { new: true, runValidators: true }
+    ).select('username displayName avatar status isOnline lastSeen email');
+    return res.json({ success: true, user });
+  } catch (error) {
+    console.error('Save avatar error:', error);
+    return res.status(500).json({ success: false, message: 'Unable to save your profile picture.' });
   }
 });
 
