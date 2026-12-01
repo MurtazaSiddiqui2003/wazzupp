@@ -26,6 +26,8 @@ export default function App() {
   const [profilePerson, setProfilePerson] = useState(null);
   const [editingProfile, setEditingProfile] = useState(false);
   const [profileForm, setProfileForm] = useState({ displayName: '', status: '' });
+  const [avatarUploading, setAvatarUploading] = useState(false);
+  const avatarInputRef = useRef(null);
   const [contactNickname, setContactNickname] = useState('');
   const [nicknameMap, setNicknameMap] = useState({});
   const [openingChat, setOpeningChat] = useState(false);
@@ -188,6 +190,62 @@ export default function App() {
   }, [token, user]);
 
   function nameFor(person) { return nicknameMap[person?._id] || person?.displayName || person?.username || 'Wazzupp user'; }
+
+  function renderAvatar(person, className = 'avatar-placeholder') {
+    const label = person?.displayName || person?.username || 'Wazzupp user';
+    return person?.avatar
+      ? <img className={className + ' avatar-image'} src={person.avatar} alt={label} />
+      : <span className={className}>{label.slice(0, 1).toUpperCase()}</span>;
+  }
+
+  async function uploadAvatar(event) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.type)) {
+      setMessage('Choose a JPG, PNG, WEBP, or GIF image.');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setMessage('Profile pictures must be 5 MB or smaller.');
+      return;
+    }
+    setAvatarUploading(true);
+    setMessage('');
+    try {
+      const signResponse = await fetch(`${API_URL}/api/users/avatar/sign`, {
+        method: 'POST', headers: { Authorization: `Bearer ${token}` },
+      });
+      const signed = await signResponse.json();
+      if (!signResponse.ok) throw new Error(signed.message || 'Unable to prepare image upload.');
+
+      const uploadData = new FormData();
+      uploadData.append('file', file);
+      uploadData.append('api_key', signed.apiKey);
+      uploadData.append('timestamp', signed.timestamp);
+      uploadData.append('folder', signed.folder);
+      uploadData.append('signature', signed.signature);
+      const uploadResponse = await fetch(`https://api.cloudinary.com/v1_1/${signed.cloudName}/image/upload`, {
+        method: 'POST', body: uploadData,
+      });
+      const uploaded = await uploadResponse.json();
+      if (!uploadResponse.ok) throw new Error(uploaded.error?.message || 'Image upload failed.');
+
+      const saveResponse = await fetch(`${API_URL}/api/users/avatar`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ secure_url: uploaded.secure_url, public_id: uploaded.public_id }),
+      });
+      const saved = await saveResponse.json();
+      if (!saveResponse.ok) throw new Error(saved.message || 'Unable to save your profile picture.');
+      setUser(saved.user);
+      setMessage('Profile picture updated!');
+    } catch (error) {
+      setMessage(error.message || 'Unable to upload your profile picture.');
+    } finally {
+      setAvatarUploading(false);
+    }
+  }
 
   async function saveProfile(event) {
     event.preventDefault(); setLoading(true); setMessage('');
@@ -426,7 +484,7 @@ export default function App() {
               {searchResults.map((person) => (
                 <article className="sidebar-person" key={person._id}>
                   <button className="sidebar-person-main" onClick={() => openChat(person)}>
-                    <span className="avatar-placeholder">{(person.displayName || person.username).slice(0, 1).toUpperCase()}</span>
+                    {renderAvatar(person)}
                     <span className="sidebar-person-copy"><strong>{nameFor(person)}</strong><small>@{person.username}</small></span>
                     <i className={person.isOnline ? 'online-dot online' : 'online-dot'} />
                   </button>
@@ -446,7 +504,7 @@ export default function App() {
               const unreadCount = conversation.unreadCount || 0;
               return (
                 <button className={`conversation-list-item${selectedConversationId === conversation._id ? ' selected' : ''}${unreadCount > 0 ? ' has-unread' : ''}`} key={conversation._id} onClick={() => navigateToConversation(conversation, person)}>
-                  <span className="avatar-wrap"><span className="avatar-placeholder">{(person.displayName || person.username).slice(0, 1).toUpperCase()}</span><i className={person.isOnline ? 'online-dot online' : 'online-dot'} /></span>
+                  <span className="avatar-wrap">{renderAvatar(person)}<i className={person.isOnline ? 'online-dot online' : 'online-dot'} /></span>
                   <span className="conversation-list-copy"><strong>{nameFor(person)}</strong><small>{preview}</small></span>
                   <span className="conversation-list-trailing"><span className="conversation-list-meta">{conversation.latestMessage ? new Date(conversation.latestMessage.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric' }) : ''}</span>{unreadCount > 0 && <span className="unread-badge">{unreadCount > 99 ? '99+' : unreadCount}</span>}</span>
                 </button>
@@ -454,7 +512,7 @@ export default function App() {
             })}
           </div>
           <footer className="sidebar-account">
-            <span className="avatar-placeholder">{(user.displayName || user.username).slice(0, 1).toUpperCase()}</span>
+            {renderAvatar(user)}
             <span><strong>{user.displayName || user.username}</strong><small>@{user.username}</small></span>
             <button className="icon-button" onClick={() => { setEditingProfile(true); setProfilePerson(null); setActiveChat(null); setProfileForm({ displayName: user.displayName || '', status: user.status || '' }); }} aria-label="Edit profile" title="Edit profile">✎</button>
           </footer>
@@ -464,7 +522,9 @@ export default function App() {
           {editingProfile ? (
             <div className="chat-welcome profile-main">
               <button className="back-button mobile-back" onClick={() => setEditingProfile(false)}>← Back</button>
-              <div className="avatar-placeholder profile-large-avatar">{(user.displayName || user.username).slice(0, 1).toUpperCase()}</div>
+              {renderAvatar(user, "avatar-placeholder profile-large-avatar")}
+              <input ref={avatarInputRef} className="avatar-file-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={uploadAvatar} />
+              <button className="secondary-button avatar-upload-button" type="button" onClick={() => avatarInputRef.current?.click()} disabled={avatarUploading}>{avatarUploading ? "Uploading picture…" : user.avatar ? "Change profile picture" : "Upload profile picture"}</button>
               <h2>Edit your profile</h2>
               <form className="profile-edit-form" onSubmit={saveProfile}>
                 <label>Public display name<input maxLength={40} value={profileForm.displayName} onChange={(event) => setProfileForm((current) => ({ ...current, displayName: event.target.value }))} placeholder="Your name" /></label>
@@ -476,7 +536,7 @@ export default function App() {
           ) : profilePerson ? (
             <div className="chat-welcome profile-main">
               <button className="back-button mobile-back" onClick={() => setProfilePerson(null)}>← Back</button>
-              <div className="avatar-placeholder profile-large-avatar">{(profilePerson.displayName || profilePerson.username).slice(0, 1).toUpperCase()}</div>
+              {renderAvatar(profilePerson, "avatar-placeholder profile-large-avatar")}
               <h2>{nameFor(profilePerson)}</h2>
               <p className="profile-public-name">Public name: {profilePerson.displayName || profilePerson.username}</p>
               <form className="profile-edit-form nickname-form" onSubmit={saveContactNickname}>
@@ -494,7 +554,7 @@ export default function App() {
               <header className="chat-main-header">
                 <button className="back-button mobile-back" onClick={navigateToInbox}>←</button>
                 <button className="chat-header-person" onClick={() => { setProfilePerson(selectedPerson); setContactNickname(nicknameMap[selectedPerson._id] || ''); setActiveChat(null); }}>
-                  <span className="avatar-placeholder">{(selectedPerson.displayName || selectedPerson.username).slice(0, 1).toUpperCase()}</span>
+                  {renderAvatar(selectedPerson)}
                   <span><strong>{nameFor(selectedPerson)}</strong><small>{selectedPerson.isOnline ? 'Online' : 'Offline'}</small></span>
                 </button>
                 <button className="icon-button" onClick={() => { setProfilePerson(selectedPerson); setActiveChat(null); }} aria-label="View profile">···</button>
