@@ -213,31 +213,15 @@ export default function App() {
     setAvatarUploading(true);
     setMessage('');
     try {
-      const signResponse = await fetch(`${API_URL}/api/users/avatar/sign`, {
-        method: 'POST', headers: { Authorization: `Bearer ${token}` },
-      });
-      const signed = await signResponse.json();
-      if (!signResponse.ok) throw new Error(signed.message || 'Unable to prepare image upload.');
-
       const uploadData = new FormData();
       uploadData.append('file', file);
-      uploadData.append('api_key', signed.apiKey);
-      uploadData.append('timestamp', signed.timestamp);
-      uploadData.append('folder', signed.folder);
-      uploadData.append('signature', signed.signature);
-      const uploadResponse = await fetch(`https://api.cloudinary.com/v1_1/${signed.cloudName}/image/upload`, {
-        method: 'POST', body: uploadData,
+      const uploadResponse = await fetch(`${API_URL}/api/users/avatar/upload`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+        body: uploadData,
       });
-      const uploaded = await uploadResponse.json();
-      if (!uploadResponse.ok) throw new Error(uploaded.error?.message || 'Image upload failed.');
-
-      const saveResponse = await fetch(`${API_URL}/api/users/avatar`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ secure_url: uploaded.secure_url, public_id: uploaded.public_id }),
-      });
-      const saved = await saveResponse.json();
-      if (!saveResponse.ok) throw new Error(saved.message || 'Unable to save your profile picture.');
+      const saved = await uploadResponse.json();
+      if (!uploadResponse.ok) throw new Error(saved.message || 'Unable to upload your profile picture.');
       setUser(saved.user);
       setMessage('Profile picture updated!');
     } catch (error) {
