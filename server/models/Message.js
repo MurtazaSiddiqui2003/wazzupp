@@ -15,9 +15,18 @@ const messageSchema = new mongoose.Schema({
   content: {
     type: String,
     trim: true,
-    required: true,
+    default: '',
     maxlength: 5000,
   },
+  attachments: [{
+    mediaType: { type: String, enum: ['image'], default: 'image' },
+    url: { type: String, required: true },
+    publicId: { type: String, default: '' },
+    width: Number,
+    height: Number,
+    format: String,
+    bytes: Number,
+  }],
   readBy: [{
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     readAt: { type: Date, default: Date.now },
