@@ -603,12 +603,6 @@ export default function App() {
                 })}
                 {chatError && <p className="chat-error" role="alert">{chatError}</p>}
               </div>
-              <form className="message-composer" onSubmit={sendMessage}>
-                <input ref={imageInputRef} className="chat-image-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={chooseChatImage} />
-                <button className="attach-image-button" type="button" onClick={() => imageInputRef.current?.click()} disabled={sendingMessage} aria-label="Attach image" title="Attach image">＋</button>
-                <input value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Write a message…" aria-label="Write a message" maxLength={5000} autoComplete="off" />
-                <button className="primary-button" type="submit" disabled={(!draft.trim() && !selectedImageFile) || sendingMessage}>{sendingMessage ? 'Sending…' : 'Send'}</button>
-              </form>
               {selectedImagePreview && (
                 <div className="image-preview-tray">
                   <img src={selectedImagePreview} alt="Preview of image to send" />
@@ -616,6 +610,16 @@ export default function App() {
                   <button type="button" onClick={clearSelectedImage} aria-label="Remove selected image">×</button>
                 </div>
               )}
+              <form className="message-composer" onSubmit={sendMessage}>
+                <input ref={imageInputRef} className="chat-image-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={chooseChatImage} />
+                <button className="attach-image-button" type="button" onClick={() => imageInputRef.current?.click()} disabled={sendingMessage} aria-label="Attach image" title="Attach image">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m4 16 5-5 4 4 2-2 5 5"/></svg>
+                </button>
+                <input className="message-composer-input" value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Write a message…" aria-label="Write a message" maxLength={5000} autoComplete="off" />
+                <button className="message-send-button" type="submit" disabled={(!draft.trim() && !selectedImageFile) || sendingMessage} aria-label="Send message" title="Send message">
+                  {sendingMessage ? <span className="send-loading-dot">…</span> : <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12 20 4l-5 16-3-6-8-2Z"/><path d="m12 14 8-10"/></svg>}
+                </button>
+              </form>
               {viewingImage && (
                 <div className="image-lightbox" role="dialog" aria-modal="true" aria-label="Image viewer" onClick={() => setViewingImage('')}>
                   <button type="button" className="image-lightbox-close" onClick={() => setViewingImage('')} aria-label="Close image">×</button>
