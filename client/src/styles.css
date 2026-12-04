@@ -216,3 +216,44 @@ input::placeholder { color: #737d98; }
 .image-lightbox { position: fixed; z-index: 1000; inset: 0; display: flex; align-items: center; justify-content: center; padding: 50px 24px 24px; background: rgba(3,6,13,.94); }
 .image-lightbox img { display: block; max-width: 100%; max-height: 100%; object-fit: contain; }
 .image-lightbox-close { position: absolute; top: 14px; right: 18px; width: 42px; height: 42px; border: 0; border-radius: 50%; color: #fff; background: rgba(255,255,255,.12); font-size: 28px; cursor: pointer; }
+
+
+/* Refined message composer */
+.message-composer {
+  display: flex !important; align-items: center; gap: 10px !important;
+  width: 100%; min-width: 0; padding: 12px 18px max(14px, env(safe-area-inset-bottom)) !important;
+  border-top: 1px solid rgba(255,255,255,.08); background: rgba(17,24,39,.96);
+}
+.message-composer-input {
+  display: block; flex: 1 1 auto !important; width: 0 !important; min-width: 0 !important;
+  height: 48px; margin: 0 !important; padding: 0 18px !important;
+  border: 1px solid rgba(255,255,255,.09) !important; border-radius: 999px !important;
+  outline: none; color: #f4f5fb !important; background: #202a40 !important;
+  font: inherit; font-size: 13px;
+}
+.message-composer-input:focus { border-color: rgba(170,182,255,.55) !important; box-shadow: 0 0 0 3px rgba(170,182,255,.08); }
+.message-composer-input::placeholder { color: #8490aa; }
+.message-composer .attach-image-button {
+  display: inline-flex; flex: 0 0 44px; align-items: center; justify-content: center;
+  width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%;
+  color: #aab6ff; background: transparent; transition: background .18s ease, color .18s ease;
+}
+.message-composer .attach-image-button:hover { color: #fff; background: rgba(170,182,255,.12); }
+.attach-image-button svg, .message-send-button svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.message-send-button {
+  display: inline-flex; flex: 0 0 46px; align-items: center; justify-content: center;
+  width: 46px; height: 46px; padding: 0; border: 0; border-radius: 50%;
+  color: #101522; background: #aab6ff; cursor: pointer; transition: transform .18s ease, opacity .18s ease;
+}
+.message-send-button:hover:not(:disabled) { transform: translateY(-1px); }
+.message-send-button:disabled { opacity: .38; cursor: not-allowed; }
+.message-send-button svg { width: 19px; height: 19px; }
+.send-loading-dot { font-size: 23px; font-weight: 800; line-height: 1; }
+.image-preview-tray { margin: 0 18px 8px; padding: 10px 12px; border: 1px solid rgba(255,255,255,.08); border-radius: 14px; background: #1a2438; }
+@media (max-width: 760px) {
+  .message-composer { padding: 10px 12px max(12px, env(safe-area-inset-bottom)) !important; gap: 7px !important; }
+  .message-composer-input { height: 45px; padding: 0 14px !important; }
+  .message-composer .attach-image-button { flex-basis: 40px; width: 40px; height: 40px; }
+  .message-send-button { flex-basis: 42px; width: 42px; height: 42px; }
+  .image-preview-tray { margin: 0 12px 7px; }
+}
