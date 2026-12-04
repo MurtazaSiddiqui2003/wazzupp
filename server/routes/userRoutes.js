@@ -1,6 +1,7 @@
 const express = require('express');
 const mongoose = require('mongoose');
-const crypto = require('crypto');
+const { v2: cloudinary } = require('cloudinary');
+const multer = require('multer');
 const User = require('../models/User');
 const ContactNickname = require('../models/ContactNickname');
 const protect = require('../middleware/auth');
@@ -31,7 +32,62 @@ router.get('/search', protect, async (req, res) => {
   }
 });
 
-// Create a short-lived Cloudinary upload signature for this user's avatar.
+
+const avatarUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (_req, file, callback) => {
+    const allowed = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+    callback(allowed.includes(file.mimetype) ? null : new Error('Choose a JPG, PNG, WEBP, or GIF image.'), allowed.includes(file.mimetype));
+  },
+});
+
+cloudinary.config({
+  cloud_name: (process.env.CLOUDINARY_CLOUD_NAME || '').trim(),
+  api_key: (process.env.CLOUDINARY_API_KEY || '').trim(),
+  api_secret: (process.env.CLOUDINARY_API_SECRET || '').trim(),
+  secure: true,
+});
+
+// Upload the avatar through the authenticated server so the API secret never
+// participates in browser-side signing or leaves the backend.
+router.post('/avatar/upload', protect, (req, res, next) => {
+  avatarUpload.single('file')(req, res, (error) => {
+    if (error) return res.status(400).json({ success: false, message: error.message || 'Invalid image file.' });
+    next();
+  });
+}, async (req, res) => {
+  try {
+    if (!req.file) return res.status(400).json({ success: false, message: 'Choose an image to upload.' });
+    if (!process.env.CLOUDINARY_CLOUD_NAME || !process.env.CLOUDINARY_API_KEY || !process.env.CLOUDINARY_API_SECRET) {
+      return res.status(503).json({ success: false, message: 'Image uploads are not configured yet.' });
+    }
+
+    const folder = `wazzupp/avatars/${req.user._id}`;
+    const uploaded = await new Promise((resolve, reject) => {
+      const stream = cloudinary.uploader.upload_stream({
+        folder,
+        resource_type: 'image',
+        allowed_formats: ['jpg', 'jpeg', 'png', 'webp', 'gif'],
+      }, (error, result) => error ? reject(error) : resolve(result));
+      stream.end(req.file.buffer);
+    });
+
+    const user = await User.findByIdAndUpdate(
+      req.user._id,
+      { $set: { avatar: uploaded.secure_url } },
+      { new: true, runValidators: true }
+    ).select('username displayName avatar status isOnline lastSeen email');
+
+    return res.json({ success: true, user });
+  } catch (error) {
+    console.error('Cloudinary avatar upload error:', error);
+    const message = error?.error?.message || error.message || 'Unable to upload your profile picture.';
+    return res.status(502).json({ success: false, message });
+  }
+});
+
+// Legacy signature endpoint retained temporarily for compatibility.
 router.post('/avatar/sign', protect, async (req, res) => {
   try {
     const cloudName = (process.env.CLOUDINARY_CLOUD_NAME || '').trim();
