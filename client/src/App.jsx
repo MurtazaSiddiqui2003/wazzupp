@@ -34,6 +34,10 @@ export default function App() {
   const [messages, setMessages] = useState([]);
   const [draft, setDraft] = useState('');
   const [sendingMessage, setSendingMessage] = useState(false);
+  const [selectedImageFile, setSelectedImageFile] = useState(null);
+  const [selectedImagePreview, setSelectedImagePreview] = useState('');
+  const [viewingImage, setViewingImage] = useState('');
+  const imageInputRef = useRef(null);
   const [chatError, setChatError] = useState('');
   const socketRef = useRef(null);
   const activeChatRef = useRef(null);
@@ -249,27 +253,60 @@ export default function App() {
       setMessage(data.nickname ? 'Private nickname saved.' : 'Private nickname removed.');
     } catch (error) { setMessage(error.message || 'Unable to save nickname.'); } finally { setLoading(false); }
   }
+  function chooseChatImage(event) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.type)) {
+      setChatError('Choose a JPG, PNG, WEBP, or GIF image.');
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      setChatError('Images must be 8 MB or smaller.');
+      return;
+    }
+    setChatError('');
+    setSelectedImageFile(file);
+    setSelectedImagePreview(URL.createObjectURL(file));
+  }
+
+  function clearSelectedImage() {
+    if (selectedImagePreview) URL.revokeObjectURL(selectedImagePreview);
+    setSelectedImageFile(null);
+    setSelectedImagePreview('');
+  }
+
   async function sendMessage(event) {
     event.preventDefault();
     const content = draft.trim();
     const conversationId = activeChat?.conversation?._id;
-    if (!content || !conversationId || sendingMessage) return;
+    if (!conversationId || sendingMessage || (!content && !selectedImageFile)) return;
 
     setSendingMessage(true);
     setChatError('');
     try {
-      const response = await fetch(`${API_URL}/api/conversations/${conversationId}/messages`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ content }),
-      });
+      let response;
+      if (selectedImageFile) {
+        const uploadData = new FormData();
+        uploadData.append('file', selectedImageFile);
+        if (content) uploadData.append('caption', content);
+        response = await fetch(`${API_URL}/api/conversations/${conversationId}/images`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` },
+          body: uploadData,
+        });
+      } else {
+        response = await fetch(`${API_URL}/api/conversations/${conversationId}/messages`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ content }),
+        });
+      }
       const data = await response.json();
       if (!response.ok) throw new Error(data.message || 'Unable to send message.');
       setMessages((current) => current.some((item) => item._id === data.message._id) ? current : [...current, data.message]);
       setDraft('');
+      clearSelectedImage();
     } catch (error) {
       setChatError(error.message || 'Unable to send message.');
     } finally {
@@ -553,7 +590,12 @@ export default function App() {
                     <div className={mine ? 'message-row mine' : 'message-row'} key={item._id}>
                       <div className="message-bubble">
                         {!mine && <span className="message-sender">{item.sender?.displayName || item.sender?.username || selectedPerson.username}</span>}
-                        <p>{item.content}</p>
+                        {item.attachments?.map((attachment, index) => (
+                          <button className="message-image-button" type="button" key={attachment.publicId || index} onClick={() => setViewingImage(attachment.url)} aria-label="Open image full screen">
+                            <img className="message-image" src={attachment.url} alt="Shared image" loading="lazy" />
+                          </button>
+                        ))}
+                        {item.content && <p className="message-caption">{item.content}</p>}
                         <time>{new Date(item.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time>
                       </div>
                     </div>
@@ -562,9 +604,24 @@ export default function App() {
                 {chatError && <p className="chat-error" role="alert">{chatError}</p>}
               </div>
               <form className="message-composer" onSubmit={sendMessage}>
+                <input ref={imageInputRef} className="chat-image-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={chooseChatImage} />
+                <button className="attach-image-button" type="button" onClick={() => imageInputRef.current?.click()} disabled={sendingMessage} aria-label="Attach image" title="Attach image">＋</button>
                 <input value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Write a message…" aria-label="Write a message" maxLength={5000} autoComplete="off" />
-                <button className="primary-button" type="submit" disabled={!draft.trim() || sendingMessage}>{sendingMessage ? 'Sending…' : 'Send'}</button>
+                <button className="primary-button" type="submit" disabled={(!draft.trim() && !selectedImageFile) || sendingMessage}>{sendingMessage ? 'Sending…' : 'Send'}</button>
               </form>
+              {selectedImagePreview && (
+                <div className="image-preview-tray">
+                  <img src={selectedImagePreview} alt="Preview of image to send" />
+                  <span>{selectedImageFile?.name}</span>
+                  <button type="button" onClick={clearSelectedImage} aria-label="Remove selected image">×</button>
+                </div>
+              )}
+              {viewingImage && (
+                <div className="image-lightbox" role="dialog" aria-modal="true" aria-label="Image viewer" onClick={() => setViewingImage('')}>
+                  <button type="button" className="image-lightbox-close" onClick={() => setViewingImage('')} aria-label="Close image">×</button>
+                  <img src={viewingImage} alt="Shared image full screen" onClick={(event) => event.stopPropagation()} />
+                </div>
+              )}
             </>
           ) : (
             <div className="chat-welcome">
